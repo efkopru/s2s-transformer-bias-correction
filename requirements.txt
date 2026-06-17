@@ -1,0 +1,6 @@
+# Reproducible demo (synthetic data + from-scratch NumPy transformer).
+# Everything in the notebook / results page runs with just these — no GPU, accounts or downloads.
+numpy>=1.24
+matplotlib>=3.7
+
+# Full / production stack (real ERA5 + S2S forecasts, PyTorch). See requirements-full.txt.

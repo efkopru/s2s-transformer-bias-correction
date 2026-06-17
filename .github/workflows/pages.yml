@@ -1,0 +1,40 @@
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package + notebook tooling
+        run: pip install -e . jupyter nbconvert
+      - name: Run experiment (train + benchmark -> metrics.json + figures)
+        run: python scripts/run_experiment.py 24
+      - name: Build + execute notebook -> docs/notebook.html
+        run: |
+          python scripts/build_notebook.py
+          jupyter nbconvert --to html --execute --ExecutePreprocessor.timeout=600 \
+            --output-dir docs --output notebook notebooks/s2s_bias_correction.ipynb
+      - name: Build results page
+        run: python scripts/build_site.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deployment
+        uses: actions/deploy-pages@v4
