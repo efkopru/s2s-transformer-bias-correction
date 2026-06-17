@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "s2s-bc"
+version = "0.1.0"
+description = "Transformer-based bias correction and extreme-event calibration for S2S forecasts"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["S2S", "bias-correction", "transformer", "climate", "forecast-calibration", "CRPSS", "extreme-events"]
+dependencies = ["numpy>=1.24", "matplotlib>=3.7"]
+
+[project.optional-dependencies]
+full = ["torch>=2.1", "xarray>=2024.1", "zarr>=2.17", "gcsfs>=2024.2", "dask[distributed]>=2024.1", "netCDF4>=1.6", "scipy>=1.11", "cftime>=1.6"]
+dev = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

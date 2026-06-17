@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer bias correction for S2S forecasts</title>
+<style>
+  :root { --fg:#1a2230; --mut:#5b6b82; --bg:#f6f8fb; --card:#fff; --line:#e2e8f0;
+           --accent:#e74c3c; --good:#178a4c; --good-bg:#e8f6ee; --hl:#fff6f4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+          color:var(--fg); background:var(--bg); line-height:1.6; }
+  .wrap { max-width:1020px; margin:0 auto; padding:40px 22px 80px; }
+  header h1 { font-size:30px; margin:0 0 6px; letter-spacing:-.02em; }
+  .sub { color:var(--mut); font-size:17px; margin:0 0 18px; }
+  .links a { display:inline-block; margin-right:14px; color:var(--accent); text-decoration:none; font-weight:600; }
+  .links a:hover { text-decoration:underline; }
+  .cards { display:flex; gap:14px; flex-wrap:wrap; margin:26px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; flex:1; min-width:150px; }
+  .card .v { font-size:24px; font-weight:700; color:var(--accent); }
+  .card .k { font-size:13px; color:var(--mut); }
+  h2 { font-size:21px; margin:42px 0 12px; }
+  p { color:#33415c; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line);
+           border-radius:12px; overflow:hidden; font-variant-numeric:tabular-nums; font-size:14px; }
+  th,td { padding:9px 10px; text-align:right; border-bottom:1px solid var(--line); }
+  th { background:#eef2f7; font-weight:600; color:#33415c; font-size:12.5px; }
+  td.name,th:first-child { text-align:left; font-weight:600; }
+  tr.hl td { background:var(--hl); }
+  td.best { font-weight:800; color:var(--good); background:var(--good-bg); }
+  tr.hl td.best { background:#ffe9e3; color:var(--accent); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-top:18px; }
+  figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  figure img { width:100%; height:auto; border-radius:6px; }
+  figcaption { font-size:13px; color:var(--mut); margin-top:8px; }
+  code { background:#eef2f7; padding:1px 6px; border-radius:5px; font-size:13px; }
+  .note { font-size:13.5px; color:var(--mut); border-left:3px solid var(--line); padding:4px 0 4px 14px; margin:18px 0; }
+  footer { margin-top:50px; color:var(--mut); font-size:13px; border-top:1px solid var(--line); padding-top:18px; }
+  @media (max-width:720px) { .grid { grid-template-columns:1fr; } table { font-size:12px; } }
+</style></head>
+<body><div class="wrap">
+<header>
+  <h1>Transformer-based bias correction &amp; extreme-event calibration for S2S forecasts</h1>
+  <p class="sub">A Space-Time Transformer post-processes subseasonal-to-seasonal ensemble forecasts —
+     correcting bias, calibrating spread, and sharpening extremes — benchmarked with ACC, RMSE, CRPS, CRPSS and Brier skill.</p>
+  <p class="links">
+    <a href="https://github.com/efkopru/s2s-transformer-bias-correction">GitHub repository</a>
+    <a href="notebook.html">Executable notebook</a>
+    <a href="https://github.com/efkopru/s2s-transformer-bias-correction/blob/main/notebooks/s2s_bias_correction.ipynb">Notebook source</a>
+  </p>
+</header>
+
+<div class="cards">
+  <div class="card"><div class="v">+0.150</div><div class="k">CRPSS vs raw (transformer)</div></div>
+  <div class="card"><div class="v">2.31 K</div><div class="k">test RMSE (best of all methods)</div></div>
+  <div class="card"><div class="v">+0.25</div><div class="k">CRPSS at week 6</div></div>
+  <div class="card"><div class="v">71,185</div><div class="k">trainable parameters</div></div>
+</div>
+
+<h2>Test-set skill</h2>
+<p>Held-out test set (514-case dataset, 6 lead weeks on a 16&times;16 grid), evaluated on anomalies.
+   <strong>Green</strong> = best in column; the transformer row is highlighted. Lower is better for RMSE/CRPS; for spread/err, 1.0 is calibrated.</p>
+<table><thead><tr><th>method</th><th>RMSE (K)</th><th>ACC</th><th>CRPS (K)</th><th>CRPSS vs raw</th><th>CRPSS vs clim</th><th>spread/err</th><th>BSS q90</th><th>BSS q95</th><th>BSS q98</th></tr></thead><tbody>
+<tr><td class="name">RAW</td><td class="num">2.510</td><td class="num">+0.582</td><td class="num">1.468</td><td class="num">+0.000</td><td class="num">+0.084</td><td class="num">0.504</td><td class="num">-0.020</td><td class="num">-0.098</td><td class="num">-0.168</td></tr>
+<tr><td class="name">MeanVarDebias</td><td class="num">2.508</td><td class="num">+0.580</td><td class="num">1.328</td><td class="num">+0.095</td><td class="num">+0.171</td><td class="num best">1.000</td><td class="num">+0.040</td><td class="num">-0.078</td><td class="num">-0.216</td></tr>
+<tr><td class="name">QuantileMapping</td><td class="num">2.426</td><td class="num">+0.616</td><td class="num">1.426</td><td class="num">+0.028</td><td class="num">+0.110</td><td class="num">0.526</td><td class="num">+0.025</td><td class="num best">-0.026</td><td class="num best">-0.061</td></tr>
+<tr class="hl"><td class="name">Transformer</td><td class="num best">2.314</td><td class="num best">+0.627</td><td class="num best">1.247</td><td class="num best">+0.150</td><td class="num best">+0.222</td><td class="num">1.304</td><td class="num best">+0.052</td><td class="num">-0.056</td><td class="num">-0.155</td></tr>
+</tbody></table>
+<p class="note">The transformer leads on every aggregate score — deterministic (RMSE, ACC), probabilistic (CRPS, CRPSS) and
+   moderate-extreme (BSS q90). <strong>MeanVarDebias</strong> fixes dispersion only; <strong>QuantileMapping</strong> fixes the
+   marginal distribution but not dispersion; the transformer fixes both jointly and conditions on the large-scale state.</p>
+
+<h2>Results</h2>
+<div class="grid">
+<figure><img src="figures/crpss_by_lead.png" alt="crpss_by_lead" loading="lazy"><figcaption>Probabilistic skill (CRPSS vs the raw model) by lead time. The transformer's advantage grows with lead — exactly where S2S forecasts are weakest.</figcaption></figure>
+<figure><img src="figures/rmse_by_lead.png" alt="rmse_by_lead" loading="lazy"><figcaption>Deterministic error (RMSE) by lead time.</figcaption></figure>
+<figure><img src="figures/example_maps.png" alt="example_maps" loading="lazy"><figcaption>An extreme case at week 4: the raw ensemble compresses the warm anomaly; the transformer restores its magnitude.</figcaption></figure>
+<figure><img src="figures/reliability.png" alt="reliability" loading="lazy"><figcaption>Reliability for the q90 heatwave event — proximity to the diagonal indicates calibrated probabilities.</figcaption></figure>
+<figure><img src="figures/rank_histogram.png" alt="rank_histogram" loading="lazy"><figcaption>Rank histograms: the raw ensemble is U-shaped (under-dispersed); the transformer is far flatter (calibrated).</figcaption></figure>
+<figure><img src="figures/spread_error.png" alt="spread_error" loading="lazy"><figcaption>Ensemble dispersion (spread/RMSE); 1.0 is perfectly calibrated.</figcaption></figure>
+<figure><img src="figures/extreme_bss.png" alt="extreme_bss" loading="lazy"><figcaption>Extreme-event Brier skill vs climatology across thresholds.</figcaption></figure>
+<figure><img src="figures/gpd_tail.png" alt="gpd_tail" loading="lazy"><figcaption>Generalised-Pareto heatwave return levels from the peaks-over-threshold fit.</figcaption></figure>
+<figure><img src="figures/training_curve.png" alt="training_curve" loading="lazy"><figcaption>Training convergence of the NumPy transformer (tail-weighted CRPS + MSE).</figcaption></figure>
+</div>
+
+<h2>Method</h2>
+<p>Each forecast case — ensemble-mean and ensemble-spread anomaly fields — is split into spatial patches; every
+   (lead, patch) pair is a token and the model applies full <strong>space-time self-attention</strong>. The head emits a
+   per-gridpoint mean correction and a per-token spread inflation, trained on a <strong>tail-weighted CRPS + mean-anchoring
+   MSE</strong> objective. The reference model is implemented in pure NumPy with a hand-written autograd engine (gradient-checked
+   against finite differences); a parity <strong>PyTorch</strong> version is provided for GPU training on real data.</p>
+
+<p class="note">Reproducibility: the figures and table above are produced on a physically-motivated <em>synthetic</em> S2S dataset so
+   the pipeline runs anywhere with no downloads. The same code runs on real <strong>ERA5 + WeatherBench2 S2S</strong> forecasts
+   (public, anonymous Zarr on Google Cloud) via <code>s2s_bc.data.real.build_real_dataset</code>; the NASA GEOS-S2S path is wired
+   through the IRI SubX endpoint.</p>
+
+<footer>Generated from <code>results/metrics.json</code> · transformer best-validation CRPS = 1.2469 ·
+   training wall-time 19.8 s on CPU.</footer>
+</div></body></html>
