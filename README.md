@@ -126,9 +126,13 @@ IRI Data Library **SubX** endpoint. Install the optional stack with `pip install
 
 ## Results
 
-See the [live results page](docs/index.html) (deployed to GitHub Pages) and `docs/figures/` for skill
-by lead, reliability, rank histograms, extreme Brier skill, spread–error calibration, GPD return
-levels, and example forecast maps.
+See the **[live results page](https://efkopru.github.io/s2s-transformer-bias-correction/)** (GitHub Pages) for the skill table and all figures — skill by lead, reliability, rank histograms,
+extreme Brier skill, spread–error calibration, GPD return levels, and example forecast maps. The
+figures also live in [`docs/figures/`](docs/figures).
+
+> The Pages URL is live only after you enable it once: repo **Settings → Pages → Source: “GitHub Actions”**
+> (the included workflow trains the model, runs the notebook and publishes `docs/`). Linking to
+> `docs/index.html` directly just shows the HTML *source* on github.com, not the rendered page.
 
 ## License
 
