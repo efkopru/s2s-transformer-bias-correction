@@ -102,9 +102,9 @@ HTML = f"""<!doctype html>
   <p class="sub">A Space-Time Transformer post-processes subseasonal-to-seasonal ensemble forecasts —
      correcting bias, calibrating spread, and sharpening extremes — benchmarked with ACC, RMSE, CRPS, CRPSS and Brier skill.</p>
   <p class="links">
-    <a href="https://github.com/USER/REPO">GitHub repository</a>
+    <a href="https://github.com/efkopru/s2s-transformer-bias-correction">GitHub repository</a>
     <a href="notebook.html">Executable notebook</a>
-    <a href="https://github.com/USER/REPO/blob/main/notebooks/s2s_bias_correction.ipynb">Notebook source</a>
+    <a href="https://github.com/efkopru/s2s-transformer-bias-correction/blob/main/notebooks/s2s_bias_correction.ipynb">Notebook source</a>
   </p>
 </header>
 
