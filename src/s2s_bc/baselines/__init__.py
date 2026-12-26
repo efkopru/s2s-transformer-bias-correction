@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Classical (non-learned) post-processing baselines + EVT tail modelling.
 
     MeanVarDebias    additive bias removal + ensemble spread inflation (per gridpoint, lead)

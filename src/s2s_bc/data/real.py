@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Real reanalysis & dynamical-S2S loaders (ERA5 / WeatherBench2 / SubX / GEOS-S2S).
 
 These return the SAME canonical container as the synthetic generator

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Central configuration dataclasses.
 
 Array conventions used throughout the package (anomaly space, climatology removed):

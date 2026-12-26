@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Tests for the Space-Time Transformer + training loop.
 
 Includes an end-to-end finite-difference gradient check through the model and the analytic

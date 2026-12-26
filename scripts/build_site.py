@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Build docs/index.html (the GitHub Pages results page) from results/metrics.json.
 
 Numbers are inlined so the page is fully static (works on Pages and from file://).
@@ -59,9 +61,13 @@ best_val = tr.get("best_val_crps")
 crpss_lead = M["per_lead"]["Transformer"]["CRPSS"]
 
 HTML = f"""<!doctype html>
+<!-- Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+     Text, tables and figures: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Code: MIT. -->
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transformer bias correction for S2S forecasts</title>
+<meta name="author" content="Esad Kopru"><meta name="copyright" content="© 2026 Esad Kopru">
+<link rel="author" href="https://www.ekopru.com/"><link rel="license" href="https://creativecommons.org/licenses/by/4.0/">
 <style>
   :root {{ --fg:#1a2230; --mut:#5b6b82; --bg:#f6f8fb; --card:#fff; --line:#e2e8f0;
            --accent:#e74c3c; --good:#178a4c; --good-bg:#e8f6ee; --hl:#fff6f4; }}
@@ -71,6 +77,7 @@ HTML = f"""<!doctype html>
   .wrap {{ max-width:1020px; margin:0 auto; padding:40px 22px 80px; }}
   header h1 {{ font-size:30px; margin:0 0 6px; letter-spacing:-.02em; }}
   .sub {{ color:var(--mut); font-size:17px; margin:0 0 18px; }}
+  .by {{ margin:0 0 8px; color:var(--mut); }} .by a {{ color:var(--fg); font-weight:600; }}
   .links a {{ display:inline-block; margin-right:14px; color:var(--accent); text-decoration:none; font-weight:600; }}
   .links a:hover {{ text-decoration:underline; }}
   .cards {{ display:flex; gap:14px; flex-wrap:wrap; margin:26px 0; }}
@@ -94,11 +101,14 @@ HTML = f"""<!doctype html>
   code {{ background:#eef2f7; padding:1px 6px; border-radius:5px; font-size:13px; }}
   .note {{ font-size:13.5px; color:var(--mut); border-left:3px solid var(--line); padding:4px 0 4px 14px; margin:18px 0; }}
   footer {{ margin-top:50px; color:var(--mut); font-size:13px; border-top:1px solid var(--line); padding-top:18px; }}
+  footer p {{ color:inherit; margin:10px 0 0; }} footer strong, .ref {{ color:var(--fg); }} footer a {{ color:inherit; }}
+  .ref {{ overflow-wrap:anywhere; user-select:all; -webkit-user-select:all; }}
   @media (max-width:720px) {{ .grid {{ grid-template-columns:1fr; }} table {{ font-size:12px; }} }}
 </style></head>
 <body><div class="wrap">
 <header>
   <h1>Transformer-based bias correction &amp; extreme-event calibration for S2S forecasts</h1>
+  <p class="by">By <a rel="author" href="https://www.ekopru.com/">Esad Kopru</a></p>
   <p class="sub">A Space-Time Transformer post-processes subseasonal-to-seasonal ensemble forecasts —
      correcting bias, calibrating spread, and sharpening extremes — benchmarked with ACC, RMSE, CRPS, CRPSS and Brier skill.</p>
   <p class="links">
@@ -141,8 +151,14 @@ HTML = f"""<!doctype html>
    through the IRI SubX endpoint.</p>
 
 <footer>Generated from <code>results/metrics.json</code> · transformer best-validation CRPS = {best_val:.4f} ·
-   training wall-time {M.get('timing_sec','?')} s on CPU.</footer>
+   training wall-time {M.get('timing_sec','?')} s on CPU.
+<p><strong>© 2026 Esad Kopru.</strong> You may copy or adapt the text, tables and figures of this page if you name Esad Kopru, link to the
+   project and to the license, <a rel="license" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, and say what you changed.
+   The code is under the <a href="https://github.com/efkopru/s2s-transformer-bias-correction/blob/main/LICENSE">MIT license</a>: every copy
+   keeps the license and the line “Copyright (c) 2026 Esad Kopru”.</p>
+<p>The reference to use: <span class="ref">Kopru, Esad (2026). <cite>S2S Bias Correction: a Space-Time Transformer for Subseasonal Forecast
+   Calibration</cite>. https://github.com/efkopru/s2s-transformer-bias-correction. Licensed CC BY 4.0.</span></p></footer>
 </div></body></html>
 """
-open(os.path.join(DOCS, "index.html"), "w").write(HTML)
+open(os.path.join(DOCS, "index.html"), "w", encoding="utf-8", newline="\n").write(HTML)
 print("wrote docs/index.html", len(HTML), "bytes")

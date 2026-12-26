@@ -1,5 +1,7 @@
 # S2S Bias Correction — a Space-Time Transformer for subseasonal forecast calibration
 
+By [Esad Kopru](https://www.ekopru.com/). If you copy or use any part of this project, [credit it](#credit-and-reuse).
+
 Transformer-based **bias correction and extreme-event calibration** for subseasonal-to-seasonal
 (S2S) ensemble forecasts. A space-time attention model post-processes a dynamical model's ensemble
 and is benchmarked against operational baselines with **ACC, RMSE, CRPS, CRPSS, and Brier skill**.
@@ -7,6 +9,8 @@ The reproducible demo runs on a physically-motivated synthetic dataset; the **sa
 real ERA5 + S2S forecasts** (see [Real data](#real-data)). Full write-up: [DETAILS.md](DETAILS.md).
 
 <p align="center"><img src="docs/figures/crpss_by_lead.png" width="48%"/></p>
+
+*Figure: Esad Kopru, CC BY 4.0.*
 
 ## Headline result
 
@@ -55,6 +59,15 @@ Sources are public and credential-free: **ERA5** (ARCO-ERA5 / WeatherBench2) and
 (WeatherBench2) as anonymous **Zarr** on Google Cloud; the **NASA GEOS-S2S** path is wired through
 the IRI Data Library **SubX** endpoint. Loader example: [DETAILS.md](DETAILS.md#real-data).
 
-## License
+## Credit and reuse
 
-MIT — see [LICENSE](LICENSE).
+Copyright (c) 2026 Esad Kopru. You may copy, share and build on this project, and you must give credit when you do:
+
+- **Code** is under the [MIT license](LICENSE): every copy keeps its text and the line "Copyright (c) 2026 Esad Kopru".
+- **Documents and figures** are licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): name Esad Kopru, link to this project and to the license, and say what you changed.
+
+The reference to use:
+
+> Kopru, Esad (2026). *S2S Bias Correction: a Space-Time Transformer for Subseasonal Forecast Calibration*. https://github.com/efkopru/s2s-transformer-bias-correction. Licensed CC BY 4.0.
+
+[CREDITS.md](CREDITS.md) has the credit line for a single figure and names the work by others.

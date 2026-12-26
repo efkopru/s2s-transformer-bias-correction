@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Generate notebooks/s2s_bias_correction.ipynb (valid nbformat JSON)."""
 import json, os
 
@@ -8,6 +10,12 @@ def code(s): CELLS.append({"cell_type": "code", "metadata": {}, "execution_count
 
 md(r"""
 # Transformer-based bias correction & extreme-event calibration for S2S forecasts
+
+By [Esad Kopru](https://www.ekopru.com/). Text and figures © 2026 Esad Kopru, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+code under the MIT license. If you copy or use any part, name Esad Kopru and give this reference:
+
+> Kopru, Esad (2026). *S2S Bias Correction: a Space-Time Transformer for Subseasonal Forecast Calibration*.
+> https://github.com/efkopru/s2s-transformer-bias-correction. Licensed CC BY 4.0.
 
 This notebook trains a **Space-Time Transformer** that post-processes a subseasonal-to-seasonal
 (S2S) ensemble forecast: it removes systematic and state-dependent bias, calibrates the
@@ -214,5 +222,5 @@ nb = {"cells": CELLS,
                    "language_info": {"name": "python", "version": "3.11"}},
       "nbformat": 4, "nbformat_minor": 5}
 out = os.path.join(os.path.dirname(__file__), "..", "notebooks", "s2s_bias_correction.ipynb")
-json.dump(nb, open(out, "w"), indent=1)
+json.dump(nb, open(out, "w", newline="\n"), indent=1)
 print("wrote", out, "cells:", len(CELLS))

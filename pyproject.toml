@@ -8,7 +8,8 @@ version = "0.1.0"
 description = "Transformer-based bias correction and extreme-event calibration for S2S forecasts"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = { text = "MIT" }  # the code; CREDITS.md has the license of the documents and figures
+authors = [{ name = "Esad Kopru" }]
 keywords = ["S2S", "bias-correction", "transformer", "climate", "forecast-calibration", "CRPSS", "extreme-events"]
 dependencies = ["numpy>=1.24", "matplotlib>=3.7"]
 

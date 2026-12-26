@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Extreme-value modelling via the Generalised Pareto Distribution (GPD).
 
 The raw dynamical ensemble compresses and under-disperses its tails, so its member-counted

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Known-answer tests for the verification metrics.
 
 Runs under pytest (CI) or directly: ``python tests/test_metrics.py``.

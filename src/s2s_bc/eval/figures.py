@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Publication-style result figures (matplotlib, Agg backend)."""
 from __future__ import annotations
 
@@ -9,14 +11,27 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from .figure_credit import add_credit
+
 COLORS = {"RAW": "#7f8c8d", "MeanVarDebias": "#2980b9",
           "QuantileMapping": "#27ae60", "Transformer": "#e74c3c"}
 plt.rcParams.update({"figure.dpi": 130, "font.size": 10, "axes.grid": True,
                      "grid.alpha": 0.25, "axes.axisbelow": True})
 
 
-def _save(fig, path):
-    fig.tight_layout(); fig.savefig(path, bbox_inches="tight"); plt.close(fig)
+TITLES = {"crpss_by_lead": "Probabilistic skill gain by lead time", "rmse_by_lead": "Deterministic error by lead time",
+          "spread_error": "Ensemble dispersion", "reliability": "Reliability of the 90th-percentile heatwave event",
+          "rank_histogram": "Rank histograms", "extreme_bss": "Extreme-event skill", "training_curve": "Training convergence",
+          "gpd_tail": "Heatwave return levels", "example_maps": "Forecast anomaly maps of one extreme case"}
+
+
+def _save(fig, path, tight=True):
+    """Save a figure, close it and write the author's credit below it."""
+    if tight:
+        fig.tight_layout()
+    fig.savefig(path, bbox_inches="tight"); plt.close(fig)
+    name = os.path.splitext(os.path.basename(path))[0]
+    add_credit(path, TITLES.get(name, name))
 
 
 def make_all(results: Dict, outdir: str) -> Dict[str, str]:
@@ -126,6 +141,6 @@ def make_all(results: Dict, outdir: str) -> Dict[str, str]:
     fig.colorbar(im, ax=axes, fraction=0.025, pad=0.02, label="anomaly (K)")
     fig.suptitle(f"Forecast anomaly, week {leads[lead_j]} (extreme case)", y=1.02)
     paths["example_maps"] = os.path.join(outdir, "example_maps.png")
-    fig.savefig(paths["example_maps"], bbox_inches="tight"); plt.close(fig)
+    _save(fig, paths["example_maps"], tight=False)
 
     return paths

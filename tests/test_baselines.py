@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Tests for classical post-processing baselines and the GPD tail model.
 
 Runs under pytest or directly: ``python tests/test_baselines.py``.

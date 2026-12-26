@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Empirical quantile mapping (EQM), fit per gridpoint and lead time.
 
 EQM learns a monotone transfer function that maps the forecast's marginal CDF onto the

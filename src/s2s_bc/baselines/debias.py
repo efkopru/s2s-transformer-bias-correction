@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Mean / variance debiasing -- the simplest operational post-processor.
 
 Per gridpoint and lead time it (1) removes the additive bias of the ensemble mean and

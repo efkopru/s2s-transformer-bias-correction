@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Checkpointed, time-budgeted training driver (call repeatedly until it reports DONE).
 
     python scripts/run_chunked.py [target_epochs] [time_budget_sec]

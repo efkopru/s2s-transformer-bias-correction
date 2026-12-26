@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Physically-motivated synthetic S2S forecast generator (pure NumPy).
 
 Why synthetic?  Real reanalysis (ERA5) and dynamical S2S output (NASA GEOS-S2S,

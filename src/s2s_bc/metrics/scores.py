@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Deterministic and probabilistic forecast verification scores (pure NumPy).
 
 All scores operate on anomalies and support optional area weights (e.g. cos(lat))

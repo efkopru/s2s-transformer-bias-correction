@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """End-to-end benchmarking harness: fit baselines, train the transformer, score everything.
 
 Produces a single nested results dict (JSON-serialisable) consumed by the notebook, the

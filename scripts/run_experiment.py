@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Run the full S2S bias-correction benchmark and write results + figures.
 
 Usage:  python scripts/run_experiment.py [epochs]

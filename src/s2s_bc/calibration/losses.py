@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Extreme-aware training loss with an analytic gradient.
 
 The corrected ensemble member is an affine function of the model outputs,

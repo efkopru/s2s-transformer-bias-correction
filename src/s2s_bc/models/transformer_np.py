@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Space-Time Transformer for S2S ensemble bias correction (pure-NumPy reference).
 
 A forecast case -- ensemble-mean and ensemble-spread anomaly fields of shape (T, H, W) --

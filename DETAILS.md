@@ -1,5 +1,7 @@
 # S2S Bias Correction — a Space-Time Transformer for subseasonal forecast calibration: full details
 
+By [Esad Kopru](https://www.ekopru.com/). © 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): if you copy or use any part of this document, [credit it](CREDITS.md).
+
 This file keeps the project's complete write-up; [README.md](README.md) has the short summary.
 
 
@@ -137,6 +139,15 @@ figures also live in [`docs/figures/`](docs/figures).
 > (the included workflow trains the model, runs the notebook and publishes `docs/`). Linking to
 > `docs/index.html` directly just shows the HTML *source* on github.com, not the rendered page.
 
-## License
+## Credit and reuse
 
-MIT — see [LICENSE](LICENSE).
+Copyright (c) 2026 Esad Kopru. You may copy, share and build on this project, and you must give credit when you do:
+
+- **Code** is under the [MIT license](LICENSE): every copy keeps its text and the line "Copyright (c) 2026 Esad Kopru".
+- **Documents and figures** are licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): name Esad Kopru, link to this project and to the license, and say what you changed.
+
+The reference to use:
+
+> Kopru, Esad (2026). *S2S Bias Correction: a Space-Time Transformer for Subseasonal Forecast Calibration*. https://github.com/efkopru/s2s-transformer-bias-correction. Licensed CC BY 4.0.
+
+[CREDITS.md](CREDITS.md) has the credit line for a single figure and names the work by others.

@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use or copy any part of this project, credit it with this reference. CREDITS.md has the rules."
+title: "S2S Bias Correction: a Space-Time Transformer for Subseasonal Forecast Calibration"
+type: software
+abstract: >-
+  Transformer-based bias correction and extreme-event calibration for subseasonal-to-seasonal ensemble
+  forecasts, benchmarked against mean and variance debiasing, quantile mapping and generalized Pareto
+  tails on a synthetic dataset.
+authors:
+  - family-names: "Kopru"
+    given-names: "Esad"
+    website: "https://www.ekopru.com/"
+version: "0.1.0"
+date-released: 2026-06-17
+url: "https://github.com/efkopru/s2s-transformer-bias-correction"
+repository-code: "https://github.com/efkopru/s2s-transformer-bias-correction"
+# The code. Documents and figures are under CC BY 4.0.
+license: MIT

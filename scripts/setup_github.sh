@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 # Create the GitHub repo and push everything, authored under YOUR name only.
 # Run from the repo root ON YOUR MACHINE (needs git, and the GitHub CLI `gh` for auto-create).
 #

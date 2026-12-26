@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Mini-batch trainer for the NumPy Space-Time Transformer.
 
 Objective: tail-weighted CRPS + mean-anchoring MSE (see s2s_bc.calibration.losses), with

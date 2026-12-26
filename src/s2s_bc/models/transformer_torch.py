@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """PyTorch parity implementation of the Space-Time Transformer (production / GPU).
 
 Mirrors :class:`s2s_bc.models.transformer_np.SpaceTimeTransformer` op-for-op so results

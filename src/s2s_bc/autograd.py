@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """A minimal reverse-mode tensor autograd engine in pure NumPy.
 
 Just enough to build, train and gradient-check a Space-Time Transformer without any

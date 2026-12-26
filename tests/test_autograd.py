@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
+# SPDX-License-Identifier: MIT
 """Finite-difference gradient checks for the NumPy autograd engine.
 
 Each primitive is verified with a random directional derivative:
