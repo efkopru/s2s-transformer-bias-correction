@@ -7,12 +7,14 @@
 #   ./scripts/setup_github.sh <github-username> [repo-name] ["Your Name"] [you@email]
 #
 # Defaults: repo-name = s2s-transformer-bias-correction
+#           you@email = the address set in Git (git config user.email)
 set -euo pipefail
 
 GH_USER="${1:?usage: ./scripts/setup_github.sh <github-username> [repo-name] [\"Your Name\"] [email]}"
 REPO="${2:-s2s-transformer-bias-correction}"
 NAME="${3:-Esad Kopru}"
 EMAIL="${4:-$(git config user.email || true)}"
+: "${EMAIL:?give your e-mail as the fourth argument, or set it with: git config --global user.email}"
 USER_REPO="${GH_USER}/${REPO}"
 
 # personalize placeholder links in the README and results page
