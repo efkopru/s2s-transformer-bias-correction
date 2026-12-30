@@ -7,8 +7,8 @@ transfer between the dependency-free NumPy reference (used for the reproducible 
 this GPU-ready version (used for real ERA5 / S2S training).  PyTorch is imported lazily, so
 importing :mod:`s2s_bc` never requires torch; this module is only imported on demand.
 
-Train it exactly as the job describes -- a tail-weighted CRPS objective on
-(N, M, T, H, W) ensemble tensors -- with autograd/Adam and (optionally) AMP on GPU.
+Train it with :func:`train_torch`: Adam on a tail-weighted CRPS objective over
+(N, M, T, H, W) ensemble tensors, on CPU or GPU.
 """
 from __future__ import annotations
 

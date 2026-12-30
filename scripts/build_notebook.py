@@ -202,8 +202,9 @@ ds = build_real_dataset(RealDataConfig(variable="2m_temperature",
 # ... identical baselines / transformer / metrics from here on.
 ```
 
-The NASA GEOS-S2S path (the job's primary dataset) is wired via the IRI Data Library SubX
-endpoint in `load_subx_geos_s2s`. For large grids use the PyTorch model
+`load_subx_geos_s2s` opens the NASA GEOS-S2S hindcasts through the IRI Data Library SubX
+endpoint (set `variable` to a SubX name such as `tas`). `build_real_dataset` does not use
+them. For large grids use the PyTorch model
 (`s2s_bc.models.transformer_torch`) on GPU with Dask-backed, chunked Zarr access.
 """)
 

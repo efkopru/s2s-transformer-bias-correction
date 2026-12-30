@@ -123,8 +123,10 @@ def load_weatherbench2_forecast(cfg: RealDataConfig):
 def load_subx_geos_s2s(cfg: RealDataConfig):
     """NASA GEOS-S2S (GMAO GEOS_V2p1) hindcasts via the IRI Data Library OPeNDAP endpoint.
 
-    Provided as the NASA-specific path referenced in the job description; the same adapter
-    (:func:`build_real_dataset`) consumes it.  Requires netCDF4/pydap for OPeNDAP access.
+    Returns the hindcasts as published: an xarray Dataset with dimensions S (init),
+    M (member), L (lead), Y (lat) and X (lon).  ``cfg.variable`` must be a SubX name such
+    as ``tas``; the default ``2m_temperature`` is not one.  :func:`build_real_dataset` is
+    written for the WeatherBench2 forecasts, not these.  Requires xarray and netCDF4.
     """
     _require("xarray", "netCDF4")
     import xarray as xr

@@ -11,8 +11,8 @@ ensemble — removing systematic and state-dependent bias, calibrating the sprea
 extremes — and is benchmarked against operational baselines with the standard S2S verification
 scores: **ACC, RMSE, CRPS, CRPSS, and Brier skill**.
 
-> Built to mirror the *AI in S2S* research problem: post-hoc transformer bias correction and
-> extreme calibration of dynamical S2S output, evaluated with deterministic and probabilistic
+> The research problem is post-hoc transformer bias correction and extreme-event calibration of
+> dynamical S2S output, evaluated with deterministic and probabilistic
 > skill scores. The reproducible demo runs on a physically-motivated synthetic dataset; the
 > **same code runs on real ERA5 + S2S forecasts** (see [Real data](#real-data)).
 
@@ -36,8 +36,6 @@ mean/var debias fixes dispersion only, quantile mapping fixes the marginal distr
 transformer fixes both jointly and conditions on the large-scale flow.
 
 ## What this demonstrates
-
-Mapped to the skills an S2S / ML-for-climate role needs:
 
 - **Transformer bias correction of dynamical S2S output** — a Space-Time (ViT-style) attention model
   with patch tokenization, learned spatial + lead-time embeddings, and full space-time self-attention.
