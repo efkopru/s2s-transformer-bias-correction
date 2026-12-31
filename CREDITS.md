@@ -37,5 +37,5 @@ The licenses above cover this project's own work. These parts belong to others a
 
 | Material | Where it is used | Credit |
 | --- | --- | --- |
-| ERA5 and the S2S forecasts of WeatherBench2 | Read by `src/s2s_bc/data/real.py` when you run it on real data. No figure or score here uses them | Copernicus Climate Change Service (ERA5) and WeatherBench2, under their own terms |
+| ERA5 and the ECMWF ensemble forecasts, both read from WeatherBench2 | Read by `src/s2s_bc/data/real.py` when you run it on real data. No figure or score here uses them | Copernicus Climate Change Service (ERA5); ECMWF and the TIGGE archive (ensemble forecasts, CC BY-NC 4.0, for research only); WeatherBench2 |
 | NASA GEOS-S2S through the IRI Data Library SubX endpoint | The same file; not used by any figure or score here | NASA and the SubX project, under their own terms |

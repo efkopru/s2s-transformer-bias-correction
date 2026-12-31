@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 """Build docs/index.html (the GitHub Pages results page) from results/metrics.json.
 
-Numbers are inlined so the page is fully static (works on Pages and from file://).
+Numbers are inlined so the page is fully static (works on Pages and from file://).  If the
+executed notebook is there (docs/notebook.html), its pictures get their descriptions.
 """
 import json, os
 
@@ -12,60 +13,74 @@ M = json.load(open(os.path.join(ROOT, "results", "metrics.json")))
 DOCS = os.path.join(ROOT, "docs")
 
 COLS = [("RMSE", "RMSE (K)", "min"), ("ACC", "ACC", "max"), ("CRPS", "CRPS (K)", "min"),
-        ("CRPSS_raw", "CRPSS vs raw", "max"), ("CRPSS_clim", "CRPSS vs clim", "max"),
+        ("CRPSS_raw", "CRPSS vs raw", "max"), ("CRPSS_clim", "CRPSS vs climatology", "max"),
         ("spread_err", "spread/err", "one"), ("BSS_q90", "BSS q90", "max"),
         ("BSS_q95", "BSS q95", "max"), ("BSS_q98", "BSS q98", "max")]
-agg = M["aggregate"]; methods = M["methods"]
+agg = M["aggregate"]; methods = M["methods"]; names = M["names"]
 
 
-def best_method(key, mode):
-    vals = {m: agg[m][key] for m in methods}
-    if mode == "min":
-        return min(vals, key=vals.get)
-    if mode == "max":
-        return max(vals, key=vals.get)
-    return min(vals, key=lambda m: abs(vals[m] - 1.0))
+def best_value(key, mode):
+    """The best value of a column, or None when the methods differ by no more than 0.01."""
+    vals = [round(agg[m][key], 3) for m in methods]
+    if max(vals) - min(vals) < 0.0101:
+        return None
+    if mode == "one":                                             # as close to 1 as possible
+        return min(vals, key=lambda v: abs(v - 1.0))
+    return min(vals) if mode == "min" else max(vals)
 
 
-best = {key: best_method(key, mode) for key, _, mode in COLS}
+best = {key: best_value(key, mode) for key, _, mode in COLS}
 
 rows = ""
 for m in methods:
     cls = ' class="hl"' if m == "Transformer" else ""
-    cells = f'<td class="name">{m}</td>'
+    cells = f'<td class="name">{names[m]}</td>'
     for key, _, mode in COLS:
         v = agg[m][key]
-        b = " best" if best[key] == m else ""
+        b = " best" if best[key] is not None and abs(round(v, 3) - best[key]) < 0.0101 else ""
         sign = "+" if (mode == "max" and v >= 0) else ""
         cells += f'<td class="num{b}">{sign}{v:.3f}</td>'
     rows += f"<tr{cls}>{cells}</tr>\n"
 header = "".join(f"<th>{label}</th>" for _, label, _ in COLS)
 
-FIG_ORDER = [("crpss_by_lead", "Probabilistic skill (CRPSS vs the raw model) by lead time. The transformer's advantage grows with lead — exactly where S2S forecasts are weakest."),
-             ("rmse_by_lead", "Deterministic error (RMSE) by lead time."),
-             ("example_maps", "An extreme case at week 4: the raw ensemble compresses the warm anomaly; the transformer restores its magnitude."),
-             ("reliability", "Reliability for the q90 heatwave event — proximity to the diagonal indicates calibrated probabilities."),
-             ("rank_histogram", "Rank histograms: the raw ensemble is U-shaped (under-dispersed); the transformer is far flatter (calibrated)."),
-             ("spread_error", "Ensemble dispersion (spread/RMSE); 1.0 is perfectly calibrated."),
-             ("extreme_bss", "Extreme-event Brier skill vs climatology across thresholds."),
-             ("gpd_tail", "Generalised-Pareto heatwave return levels from the peaks-over-threshold fit."),
-             ("training_curve", "Training convergence of the NumPy transformer (tail-weighted CRPS + MSE).")]
+tf, lr, raw = agg["Transformer"], agg["LinearRegression"], agg["RAW"]
+clim = M["per_lead"]["Transformer"]["CRPSS_clim"]
+FIG_ORDER = [("crpss_by_lead", "Line chart of the skill gain over the raw forecast, weeks 1 to 6",
+              "Probabilistic skill against the raw forecast (CRPSS) by lead time. The gain of the transformer and of the regression is largest "
+              "in weeks 5 and 6, where the raw forecast is worse than climatology. Against climatology, the skill of the transformer falls "
+              f"from {clim[0]:.2f} in week 1 to {clim[-1]:.2f} in week 6."),
+             ("rmse_by_lead", "Line chart of the error by lead time", "Error of the ensemble mean (RMSE) by lead time."),
+             ("example_maps", "Four maps of week 4: truth, raw forecast, linear regression and transformer",
+              "An extreme case in week 4. No ensemble mean comes near the extreme at the cross. Both corrections pull the mean toward "
+              "zero, because in week 4 much of the raw signal is error."),
+             ("reliability", "Reliability diagram for events above the 90th percentile",
+              "Reliability for events above the 90th percentile: the closer to the diagonal, the better the probabilities."),
+             ("rank_histogram", "Rank histograms of the raw forecast and the transformer",
+              "How many ensemble members lie below the truth. For the raw forecast the histogram is U-shaped (its ensemble is too narrow); for the "
+              "transformer it is much flatter but higher in the middle (its ensemble is slightly too wide)."),
+             ("spread_error", "Line chart of spread divided by error, by lead time", "Spread of the ensemble divided by the error of its mean; at 1 they match."),
+             ("extreme_bss", "Line chart of Brier skill at three thresholds",
+              "Brier skill for rare heat events, weeks 1 to 6 together. Below zero is worse than always forecasting the climatological chance (10, 5 and 2%)."),
+             ("gpd_tail", "Line chart of return levels for 2 to 50 years",
+              "The anomaly that one grid point exceeds once in 2 to 50 years, estimated from the training cases with a Generalized Pareto fit. "
+              "These cases cover only seven years, so the levels for 10 years and more are rough."),
+             ("training_curve", "Two line charts: training loss, and skill on the validation cases",
+              "Training of the NumPy transformer: the loss on the fitted cases, and the skill on the validation cases, which choose the epoch.")]
 figs = M.get("figures", {})
 fig_html = ""
-for key, cap in FIG_ORDER:
+for key, alt, cap in FIG_ORDER:
     rel = figs.get(key, f"figures/{key}.png")
-    fig_html += f'<figure><img src="{rel}" alt="{key}" loading="lazy"><figcaption>{cap}</figcaption></figure>\n'
+    fig_html += f'<figure><img src="{rel}" alt="{alt}" loading="lazy"><figcaption>{cap}</figcaption></figure>\n'
 
 sh = M["shapes"]; tr = M["training"]
-best_val = tr.get("best_val_crps")
-crpss_lead = M["per_lead"]["Transformer"]["CRPSS"]
+best_epoch = 1 + min(range(len(tr["val_crps"])), key=tr["val_crps"].__getitem__)
 
 HTML = f"""<!doctype html>
 <!-- Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
      Text, tables and figures: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Code: MIT. -->
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transformer bias correction for S2S forecasts</title>
+<title>Transformer bias correction for simulated S2S forecasts</title>
 <meta name="author" content="Esad Kopru"><meta name="copyright" content="© 2026 Esad Kopru">
 <link rel="author" href="https://www.ekopru.com/"><link rel="license" href="https://creativecommons.org/licenses/by/4.0/">
 <style>
@@ -93,7 +108,6 @@ HTML = f"""<!doctype html>
   td.name,th:first-child {{ text-align:left; font-weight:600; }}
   tr.hl td {{ background:var(--hl); }}
   td.best {{ font-weight:800; color:var(--good); background:var(--good-bg); }}
-  tr.hl td.best {{ background:#ffe9e3; color:var(--accent); }}
   .grid {{ display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-top:18px; }}
   figure {{ margin:0; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }}
   figure img {{ width:100%; height:auto; border-radius:6px; }}
@@ -103,36 +117,44 @@ HTML = f"""<!doctype html>
   footer {{ margin-top:50px; color:var(--mut); font-size:13px; border-top:1px solid var(--line); padding-top:18px; }}
   footer p {{ color:inherit; margin:10px 0 0; }} footer strong, .ref {{ color:var(--fg); }} footer a {{ color:inherit; }}
   .ref {{ overflow-wrap:anywhere; user-select:all; -webkit-user-select:all; }}
-  @media (max-width:720px) {{ .grid {{ grid-template-columns:1fr; }} table {{ font-size:12px; }} }}
+  @media (max-width:720px) {{ .grid {{ grid-template-columns:1fr; }} table {{ display:block; overflow-x:auto; font-size:12px; }} }}
 </style></head>
 <body><div class="wrap">
 <header>
-  <h1>Transformer-based bias correction &amp; extreme-event calibration for S2S forecasts</h1>
+  <h1>Transformer-based bias correction and calibration of simulated S2S forecasts</h1>
   <p class="by">By <a rel="author" href="https://www.ekopru.com/">Esad Kopru</a></p>
-  <p class="sub">A Space-Time Transformer post-processes subseasonal-to-seasonal ensemble forecasts —
-     correcting bias, calibrating spread, and sharpening extremes — benchmarked with ACC, RMSE, CRPS, CRPSS and Brier skill.</p>
+  <p class="sub">A Space-Time Transformer corrects a simulated subseasonal-to-seasonal (S2S) ensemble forecast and is compared
+     with three simpler corrections. All data are synthetic.</p>
   <p class="links">
     <a href="https://github.com/efkopru/s2s-transformer-bias-correction">GitHub repository</a>
-    <a href="notebook.html">Executable notebook</a>
+    <a href="notebook.html">Executed notebook</a>
     <a href="https://github.com/efkopru/s2s-transformer-bias-correction/blob/main/notebooks/s2s_bias_correction.ipynb">Notebook source</a>
   </p>
 </header>
 
 <div class="cards">
-  <div class="card"><div class="v">+{agg['Transformer']['CRPSS_raw']:.3f}</div><div class="k">CRPSS vs raw (transformer)</div></div>
-  <div class="card"><div class="v">{agg['Transformer']['RMSE']:.2f} K</div><div class="k">test RMSE (best of all methods)</div></div>
-  <div class="card"><div class="v">+{crpss_lead[-1]:.2f}</div><div class="k">CRPSS at week {M['leads'][-1]}</div></div>
-  <div class="card"><div class="v">{M['n_params']:,}</div><div class="k">trainable parameters</div></div>
+  <div class="card"><div class="v">{tf['RMSE']:.2f} K</div><div class="k">test RMSE of the transformer (raw forecast: {raw['RMSE']:.2f} K)</div></div>
+  <div class="card"><div class="v">{tf['CRPSS_raw']:+.3f}</div><div class="k">CRPSS vs raw forecast, transformer</div></div>
+  <div class="card"><div class="v">{lr['CRPSS_raw']:+.3f}</div><div class="k">CRPSS vs raw forecast, linear regression</div></div>
+  <div class="card"><div class="v">{M['n_params']:,}</div><div class="k">trainable parameters of the transformer</div></div>
 </div>
 
 <h2>Test-set skill</h2>
-<p>Held-out test set ({sh['N']}-case dataset, {sh['T']} lead weeks on a {sh['H']}&times;{sh['W']} grid), evaluated on anomalies.
-   <strong>Green</strong> = best in column; the transformer row is highlighted. Lower is better for RMSE/CRPS; for spread/err, 1.0 is calibrated.</p>
+<p>{M['cases']['test']} synthetic test cases ({sh['M']} members, {sh['T']} lead weeks, {sh['H']}&times;{sh['W']} grid), all lead weeks together. No fit and no
+   choice of epoch has used them. <strong>Green</strong>: the best value and those within 0.01 of it (the ACC does not differ). The transformer row is highlighted.</p>
 <table><thead><tr><th>method</th>{header}</tr></thead><tbody>
 {rows}</tbody></table>
-<p class="note">The transformer leads on every aggregate score — deterministic (RMSE, ACC), probabilistic (CRPS, CRPSS) and
-   moderate-extreme (BSS q90). <strong>MeanVarDebias</strong> fixes dispersion only; <strong>QuantileMapping</strong> fixes the
-   marginal distribution but not dispersion; the transformer fixes both jointly and conditions on the large-scale state.</p>
+<p class="note">The <strong>transformer</strong> and the <strong>linear regression</strong> (one straight line and one spread factor per lead week)
+   score alike, and both beat the other methods in RMSE, CRPS and Brier skill. So on this dataset the more complex model brings no advantage. No method
+   raises the ACC: they correct the size of the anomalies and the spread of the ensemble, not the pattern. The transformer's ensemble is a little too wide
+   ({tf['spread_err']:.2f}). Mean/variance debiasing gets the spread right but hardly lowers the RMSE; quantile mapping corrects the distribution at each
+   grid point but leaves the spread too narrow.</p>
+<p class="note"><strong>How to read the scores.</strong> An anomaly is the difference from the seasonal average. A lead week says how many weeks ahead the
+   forecast looks. RMSE: the error of the ensemble mean. CRPS: the error of the whole ensemble, not only of its mean. For both, lower is better.
+   CRPSS: the share of the CRPS that a method removes compared with a reference (1 = perfect, 0 = no gain, below 0 = worse than the reference); climatology always forecasts the distribution
+   of the training cases. ACC: the correlation of forecast and true anomalies, as the mean of the six weeks. Spread/err: the spread of the ensemble
+   divided by the error of its mean; at 1 they match. BSS: the Brier skill, the same idea as the CRPSS for the chance of a rare event, here an anomaly above the
+   90th, 95th and 98th percentile.</p>
 
 <h2>Results</h2>
 <div class="grid">
@@ -141,17 +163,16 @@ HTML = f"""<!doctype html>
 <h2>Method</h2>
 <p>Each forecast case — ensemble-mean and ensemble-spread anomaly fields — is split into spatial patches; every
    (lead, patch) pair is a token and the model applies full <strong>space-time self-attention</strong>. The head emits a
-   per-gridpoint mean correction and a per-token spread inflation, trained on a <strong>tail-weighted CRPS + mean-anchoring
-   MSE</strong> objective. The reference model is implemented in pure NumPy with a hand-written autograd engine (gradient-checked
-   against finite differences); a parity <strong>PyTorch</strong> version is provided for GPU training on real data.</p>
+   mean correction for every grid point and a spread factor for every token, trained on <strong>CRPS + 0.3 &times; MSE</strong>. The model
+   is implemented in pure NumPy with a hand-written autograd engine (gradient-checked against finite differences).
+   The same model in <strong>PyTorch</strong> gives the same output with the same weights (tested).</p>
 
-<p class="note">Reproducibility: the figures and table above are produced on a physically-motivated <em>synthetic</em> S2S dataset so
-   the pipeline runs anywhere with no downloads. The same code runs on real <strong>ERA5 + WeatherBench2 S2S</strong> forecasts
-   (public, anonymous Zarr on Google Cloud) via <code>s2s_bc.data.real.build_real_dataset</code>; the NASA GEOS-S2S path is wired
-   through the IRI SubX endpoint.</p>
+<p class="note">Reproducibility: all numbers and figures on this page come from a <em>synthetic</em> dataset, so anyone can rerun them
+   without downloads. The sizes of its errors are set by hand. A loader for real ECMWF ensemble
+   forecasts and ERA5 (weeks 1 and 2) is part of the project, but no result here uses it.</p>
 
-<footer>Generated from <code>results/metrics.json</code> · transformer best-validation CRPS = {best_val:.4f} ·
-   training wall-time {M.get('timing_sec','?')} s on CPU.
+<footer>Generated from <code>results/metrics.json</code> · {M['cases']['fit']} cases to fit, {M['cases']['validation']} to choose the epoch
+   (epoch {best_epoch} of {len(tr['epoch'])}), {M['cases']['test']} to test · run time {M.get('timing_sec','?')} s on CPU.
 <p><strong>© 2026 Esad Kopru.</strong> You may copy or adapt the text, tables and figures of this page if you name Esad Kopru, link to the
    project and to the license, <a rel="license" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, and say what you changed.
    The code is under the <a href="https://github.com/efkopru/s2s-transformer-bias-correction/blob/main/LICENSE">MIT license</a>: every copy
@@ -162,3 +183,16 @@ HTML = f"""<!doctype html>
 """
 open(os.path.join(DOCS, "index.html"), "w", encoding="utf-8", newline="\n").write(HTML)
 print("wrote docs/index.html", len(HTML), "bytes")
+
+# nbconvert leaves out the descriptions of the pictures; they are in the metadata of the notebook's cells
+page_path = os.path.join(DOCS, "notebook.html")
+if os.path.exists(page_path):
+    with open(os.path.join(ROOT, "notebooks", "s2s_bias_correction.ipynb"), encoding="utf-8") as f:
+        alts = [c["metadata"]["alt"] for c in json.load(f)["cells"] if "alt" in c["metadata"]]
+    with open(page_path, encoding="utf-8") as f:
+        page = f.read()
+    for alt in alts:
+        page = page.replace('alt="No description has been provided for this image"', f'alt="{alt}"', 1)
+    with open(page_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(page)
+    print("described the pictures of docs/notebook.html:", len(alts))

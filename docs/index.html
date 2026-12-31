@@ -3,7 +3,7 @@
      Text, tables and figures: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Code: MIT. -->
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transformer bias correction for S2S forecasts</title>
+<title>Transformer bias correction for simulated S2S forecasts</title>
 <meta name="author" content="Esad Kopru"><meta name="copyright" content="© 2026 Esad Kopru">
 <link rel="author" href="https://www.ekopru.com/"><link rel="license" href="https://creativecommons.org/licenses/by/4.0/">
 <style>
@@ -31,7 +31,6 @@
   td.name,th:first-child { text-align:left; font-weight:600; }
   tr.hl td { background:var(--hl); }
   td.best { font-weight:800; color:var(--good); background:var(--good-bg); }
-  tr.hl td.best { background:#ffe9e3; color:var(--accent); }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-top:18px; }
   figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
   figure img { width:100%; height:auto; border-radius:6px; }
@@ -41,68 +40,76 @@
   footer { margin-top:50px; color:var(--mut); font-size:13px; border-top:1px solid var(--line); padding-top:18px; }
   footer p { color:inherit; margin:10px 0 0; } footer strong, .ref { color:var(--fg); } footer a { color:inherit; }
   .ref { overflow-wrap:anywhere; user-select:all; -webkit-user-select:all; }
-  @media (max-width:720px) { .grid { grid-template-columns:1fr; } table { font-size:12px; } }
+  @media (max-width:720px) { .grid { grid-template-columns:1fr; } table { display:block; overflow-x:auto; font-size:12px; } }
 </style></head>
 <body><div class="wrap">
 <header>
-  <h1>Transformer-based bias correction &amp; extreme-event calibration for S2S forecasts</h1>
+  <h1>Transformer-based bias correction and calibration of simulated S2S forecasts</h1>
   <p class="by">By <a rel="author" href="https://www.ekopru.com/">Esad Kopru</a></p>
-  <p class="sub">A Space-Time Transformer post-processes subseasonal-to-seasonal ensemble forecasts —
-     correcting bias, calibrating spread, and sharpening extremes — benchmarked with ACC, RMSE, CRPS, CRPSS and Brier skill.</p>
+  <p class="sub">A Space-Time Transformer corrects a simulated subseasonal-to-seasonal (S2S) ensemble forecast and is compared
+     with three simpler corrections. All data are synthetic.</p>
   <p class="links">
     <a href="https://github.com/efkopru/s2s-transformer-bias-correction">GitHub repository</a>
-    <a href="notebook.html">Executable notebook</a>
+    <a href="notebook.html">Executed notebook</a>
     <a href="https://github.com/efkopru/s2s-transformer-bias-correction/blob/main/notebooks/s2s_bias_correction.ipynb">Notebook source</a>
   </p>
 </header>
 
 <div class="cards">
-  <div class="card"><div class="v">+0.150</div><div class="k">CRPSS vs raw (transformer)</div></div>
-  <div class="card"><div class="v">2.31 K</div><div class="k">test RMSE (best of all methods)</div></div>
-  <div class="card"><div class="v">+0.25</div><div class="k">CRPSS at week 6</div></div>
-  <div class="card"><div class="v">71,185</div><div class="k">trainable parameters</div></div>
+  <div class="card"><div class="v">2.32 K</div><div class="k">test RMSE of the transformer (raw forecast: 2.57 K)</div></div>
+  <div class="card"><div class="v">+0.183</div><div class="k">CRPSS vs raw forecast, transformer</div></div>
+  <div class="card"><div class="v">+0.181</div><div class="k">CRPSS vs raw forecast, linear regression</div></div>
+  <div class="card"><div class="v">71,185</div><div class="k">trainable parameters of the transformer</div></div>
 </div>
 
 <h2>Test-set skill</h2>
-<p>Held-out test set (514-case dataset, 6 lead weeks on a 16&times;16 grid), evaluated on anomalies.
-   <strong>Green</strong> = best in column; the transformer row is highlighted. Lower is better for RMSE/CRPS; for spread/err, 1.0 is calibrated.</p>
-<table><thead><tr><th>method</th><th>RMSE (K)</th><th>ACC</th><th>CRPS (K)</th><th>CRPSS vs raw</th><th>CRPSS vs clim</th><th>spread/err</th><th>BSS q90</th><th>BSS q95</th><th>BSS q98</th></tr></thead><tbody>
-<tr><td class="name">RAW</td><td class="num">2.510</td><td class="num">+0.582</td><td class="num">1.468</td><td class="num">+0.000</td><td class="num">+0.084</td><td class="num">0.504</td><td class="num">-0.020</td><td class="num">-0.098</td><td class="num">-0.168</td></tr>
-<tr><td class="name">MeanVarDebias</td><td class="num">2.508</td><td class="num">+0.580</td><td class="num">1.328</td><td class="num">+0.095</td><td class="num">+0.171</td><td class="num best">1.000</td><td class="num">+0.040</td><td class="num">-0.078</td><td class="num">-0.216</td></tr>
-<tr><td class="name">QuantileMapping</td><td class="num">2.426</td><td class="num">+0.616</td><td class="num">1.426</td><td class="num">+0.028</td><td class="num">+0.110</td><td class="num">0.526</td><td class="num">+0.025</td><td class="num best">-0.026</td><td class="num best">-0.061</td></tr>
-<tr class="hl"><td class="name">Transformer</td><td class="num best">2.314</td><td class="num best">+0.627</td><td class="num best">1.247</td><td class="num best">+0.150</td><td class="num best">+0.222</td><td class="num">1.304</td><td class="num best">+0.052</td><td class="num">-0.056</td><td class="num">-0.155</td></tr>
+<p>154 synthetic test cases (16 members, 6 lead weeks, 16&times;16 grid), all lead weeks together. No fit and no
+   choice of epoch has used them. <strong>Green</strong>: the best value and those within 0.01 of it (the ACC does not differ). The transformer row is highlighted.</p>
+<table><thead><tr><th>method</th><th>RMSE (K)</th><th>ACC</th><th>CRPS (K)</th><th>CRPSS vs raw</th><th>CRPSS vs climatology</th><th>spread/err</th><th>BSS q90</th><th>BSS q95</th><th>BSS q98</th></tr></thead><tbody>
+<tr><td class="name">Raw forecast</td><td class="num">2.565</td><td class="num">+0.627</td><td class="num">1.507</td><td class="num">+0.000</td><td class="num">+0.120</td><td class="num">0.493</td><td class="num">-0.008</td><td class="num">-0.082</td><td class="num">-0.127</td></tr>
+<tr><td class="name">Mean/variance debiasing</td><td class="num">2.557</td><td class="num">+0.626</td><td class="num">1.356</td><td class="num">+0.100</td><td class="num">+0.208</td><td class="num best">0.997</td><td class="num">+0.058</td><td class="num">-0.062</td><td class="num">-0.177</td></tr>
+<tr><td class="name">Quantile mapping</td><td class="num">2.499</td><td class="num">+0.625</td><td class="num">1.469</td><td class="num">+0.025</td><td class="num">+0.142</td><td class="num">0.525</td><td class="num">+0.026</td><td class="num">-0.030</td><td class="num">-0.047</td></tr>
+<tr><td class="name">Linear regression per week</td><td class="num best">2.311</td><td class="num">+0.627</td><td class="num best">1.234</td><td class="num best">+0.181</td><td class="num best">+0.279</td><td class="num best">0.995</td><td class="num best">+0.161</td><td class="num best">+0.113</td><td class="num best">+0.076</td></tr>
+<tr class="hl"><td class="name">Space-Time Transformer</td><td class="num best">2.316</td><td class="num">+0.626</td><td class="num best">1.232</td><td class="num best">+0.183</td><td class="num best">+0.280</td><td class="num">1.080</td><td class="num best">+0.162</td><td class="num best">+0.111</td><td class="num best">+0.070</td></tr>
 </tbody></table>
-<p class="note">The transformer leads on every aggregate score — deterministic (RMSE, ACC), probabilistic (CRPS, CRPSS) and
-   moderate-extreme (BSS q90). <strong>MeanVarDebias</strong> fixes dispersion only; <strong>QuantileMapping</strong> fixes the
-   marginal distribution but not dispersion; the transformer fixes both jointly and conditions on the large-scale state.</p>
+<p class="note">The <strong>transformer</strong> and the <strong>linear regression</strong> (one straight line and one spread factor per lead week)
+   score alike, and both beat the other methods in RMSE, CRPS and Brier skill. So on this dataset the more complex model brings no advantage. No method
+   raises the ACC: they correct the size of the anomalies and the spread of the ensemble, not the pattern. The transformer's ensemble is a little too wide
+   (1.08). Mean/variance debiasing gets the spread right but hardly lowers the RMSE; quantile mapping corrects the distribution at each
+   grid point but leaves the spread too narrow.</p>
+<p class="note"><strong>How to read the scores.</strong> An anomaly is the difference from the seasonal average. A lead week says how many weeks ahead the
+   forecast looks. RMSE: the error of the ensemble mean. CRPS: the error of the whole ensemble, not only of its mean. For both, lower is better.
+   CRPSS: the share of the CRPS that a method removes compared with a reference (1 = perfect, 0 = no gain, below 0 = worse than the reference); climatology always forecasts the distribution
+   of the training cases. ACC: the correlation of forecast and true anomalies, as the mean of the six weeks. Spread/err: the spread of the ensemble
+   divided by the error of its mean; at 1 they match. BSS: the Brier skill, the same idea as the CRPSS for the chance of a rare event, here an anomaly above the
+   90th, 95th and 98th percentile.</p>
 
 <h2>Results</h2>
 <div class="grid">
-<figure><img src="figures/crpss_by_lead.png" alt="crpss_by_lead" loading="lazy"><figcaption>Probabilistic skill (CRPSS vs the raw model) by lead time. The transformer's advantage grows with lead — exactly where S2S forecasts are weakest.</figcaption></figure>
-<figure><img src="figures/rmse_by_lead.png" alt="rmse_by_lead" loading="lazy"><figcaption>Deterministic error (RMSE) by lead time.</figcaption></figure>
-<figure><img src="figures/example_maps.png" alt="example_maps" loading="lazy"><figcaption>An extreme case at week 4: the raw ensemble compresses the warm anomaly; the transformer restores its magnitude.</figcaption></figure>
-<figure><img src="figures/reliability.png" alt="reliability" loading="lazy"><figcaption>Reliability for the q90 heatwave event — proximity to the diagonal indicates calibrated probabilities.</figcaption></figure>
-<figure><img src="figures/rank_histogram.png" alt="rank_histogram" loading="lazy"><figcaption>Rank histograms: the raw ensemble is U-shaped (under-dispersed); the transformer is far flatter (calibrated).</figcaption></figure>
-<figure><img src="figures/spread_error.png" alt="spread_error" loading="lazy"><figcaption>Ensemble dispersion (spread/RMSE); 1.0 is perfectly calibrated.</figcaption></figure>
-<figure><img src="figures/extreme_bss.png" alt="extreme_bss" loading="lazy"><figcaption>Extreme-event Brier skill vs climatology across thresholds.</figcaption></figure>
-<figure><img src="figures/gpd_tail.png" alt="gpd_tail" loading="lazy"><figcaption>Generalised-Pareto heatwave return levels from the peaks-over-threshold fit.</figcaption></figure>
-<figure><img src="figures/training_curve.png" alt="training_curve" loading="lazy"><figcaption>Training convergence of the NumPy transformer (tail-weighted CRPS + MSE).</figcaption></figure>
+<figure><img src="figures/crpss_by_lead.png" alt="Line chart of the skill gain over the raw forecast, weeks 1 to 6" loading="lazy"><figcaption>Probabilistic skill against the raw forecast (CRPSS) by lead time. The gain of the transformer and of the regression is largest in weeks 5 and 6, where the raw forecast is worse than climatology. Against climatology, the skill of the transformer falls from 0.53 in week 1 to 0.13 in week 6.</figcaption></figure>
+<figure><img src="figures/rmse_by_lead.png" alt="Line chart of the error by lead time" loading="lazy"><figcaption>Error of the ensemble mean (RMSE) by lead time.</figcaption></figure>
+<figure><img src="figures/example_maps.png" alt="Four maps of week 4: truth, raw forecast, linear regression and transformer" loading="lazy"><figcaption>An extreme case in week 4. No ensemble mean comes near the extreme at the cross. Both corrections pull the mean toward zero, because in week 4 much of the raw signal is error.</figcaption></figure>
+<figure><img src="figures/reliability.png" alt="Reliability diagram for events above the 90th percentile" loading="lazy"><figcaption>Reliability for events above the 90th percentile: the closer to the diagonal, the better the probabilities.</figcaption></figure>
+<figure><img src="figures/rank_histogram.png" alt="Rank histograms of the raw forecast and the transformer" loading="lazy"><figcaption>How many ensemble members lie below the truth. For the raw forecast the histogram is U-shaped (its ensemble is too narrow); for the transformer it is much flatter but higher in the middle (its ensemble is slightly too wide).</figcaption></figure>
+<figure><img src="figures/spread_error.png" alt="Line chart of spread divided by error, by lead time" loading="lazy"><figcaption>Spread of the ensemble divided by the error of its mean; at 1 they match.</figcaption></figure>
+<figure><img src="figures/extreme_bss.png" alt="Line chart of Brier skill at three thresholds" loading="lazy"><figcaption>Brier skill for rare heat events, weeks 1 to 6 together. Below zero is worse than always forecasting the climatological chance (10, 5 and 2%).</figcaption></figure>
+<figure><img src="figures/gpd_tail.png" alt="Line chart of return levels for 2 to 50 years" loading="lazy"><figcaption>The anomaly that one grid point exceeds once in 2 to 50 years, estimated from the training cases with a Generalized Pareto fit. These cases cover only seven years, so the levels for 10 years and more are rough.</figcaption></figure>
+<figure><img src="figures/training_curve.png" alt="Two line charts: training loss, and skill on the validation cases" loading="lazy"><figcaption>Training of the NumPy transformer: the loss on the fitted cases, and the skill on the validation cases, which choose the epoch.</figcaption></figure>
 </div>
 
 <h2>Method</h2>
 <p>Each forecast case — ensemble-mean and ensemble-spread anomaly fields — is split into spatial patches; every
    (lead, patch) pair is a token and the model applies full <strong>space-time self-attention</strong>. The head emits a
-   per-gridpoint mean correction and a per-token spread inflation, trained on a <strong>tail-weighted CRPS + mean-anchoring
-   MSE</strong> objective. The reference model is implemented in pure NumPy with a hand-written autograd engine (gradient-checked
-   against finite differences); a parity <strong>PyTorch</strong> version is provided for GPU training on real data.</p>
+   mean correction for every grid point and a spread factor for every token, trained on <strong>CRPS + 0.3 &times; MSE</strong>. The model
+   is implemented in pure NumPy with a hand-written autograd engine (gradient-checked against finite differences).
+   The same model in <strong>PyTorch</strong> gives the same output with the same weights (tested).</p>
 
-<p class="note">Reproducibility: the figures and table above are produced on a physically-motivated <em>synthetic</em> S2S dataset so
-   the pipeline runs anywhere with no downloads. The same code runs on real <strong>ERA5 + WeatherBench2 S2S</strong> forecasts
-   (public, anonymous Zarr on Google Cloud) via <code>s2s_bc.data.real.build_real_dataset</code>; the NASA GEOS-S2S path is wired
-   through the IRI SubX endpoint.</p>
+<p class="note">Reproducibility: all numbers and figures on this page come from a <em>synthetic</em> dataset, so anyone can rerun them
+   without downloads. The sizes of its errors are set by hand. A loader for real ECMWF ensemble
+   forecasts and ERA5 (weeks 1 and 2) is part of the project, but no result here uses it.</p>
 
-<footer>Generated from <code>results/metrics.json</code> · transformer best-validation CRPS = 1.2469 ·
-   training wall-time 19.8 s on CPU.
+<footer>Generated from <code>results/metrics.json</code> · 297 cases to fit, 53 to choose the epoch
+   (epoch 21 of 24), 154 to test · run time 139.4 s on CPU.
 <p><strong>© 2026 Esad Kopru.</strong> You may copy or adapt the text, tables and figures of this page if you name Esad Kopru, link to the
    project and to the license, <a rel="license" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, and say what you changed.
    The code is under the <a href="https://github.com/efkopru/s2s-transformer-bias-correction/blob/main/LICENSE">MIT license</a>: every copy

@@ -5,18 +5,18 @@
 A forecast case -- ensemble-mean and ensemble-spread anomaly fields of shape (T, H, W) --
 is split into P x P spatial patches.  Each (lead, patch) pair is a token, so the model
 applies **full space-time self-attention**: a token may attend to any other location and
-any other lead time, letting it infer the large-scale state (e.g. the ENSO phase that
-modulates the model's conditional bias) that a purely local correction cannot see.
+any other lead time, so it could infer the large-scale state (e.g. the strength of ENSO,
+which changes the error of the forecast) that a purely local correction cannot see.
 
 For every token the head emits
-    * a per-gridpoint additive correction to the ensemble mean  (delta),
+    * an additive correction to the ensemble mean, per grid point (delta),
     * a per-token log spread-inflation factor                   (log_infl),
 so the corrected ensemble is
     member_m = (ens_mean + delta) + exp(log_infl) * (member_m - ens_mean).
 
-This jointly fixes systematic/conditional bias (delta) and under-dispersion (inflation),
-trained against a tail-weighted CRPS (see s2s_bc.calibration.losses).  The output head is
-zero-initialised, so an untrained model is exactly the identity (corrected == raw).
+So one model corrects the mean (delta) and the spread (inflation).  It is trained on CRPS +
+MSE (see s2s_bc.calibration.losses).  The output head starts at zero, so an untrained
+model is exactly the identity (corrected == raw).
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from ..config import ModelConfig
 
 class _Patcher:
     def __init__(self, T, H, W, P):
-        assert H % P == 0 and W % P == 0, "grid must divide the patch size"
+        assert H % P == 0 and W % P == 0, "the patch size must divide the grid"
         self.T, self.H, self.W, self.P = T, H, W, P
         self.nPh, self.nPw = H // P, W // P
         self.n_patch = self.nPh * self.nPw
@@ -82,7 +82,7 @@ class SpaceTimeTransformer:
         self.Hh = self.cfg.n_heads
         self.dh = d // self.Hh
         assert d % self.Hh == 0
-        self.feat_mu = 0.0          # input feature normalisation (set by trainer)
+        self.feat_mu = 0.0          # input scaling (set by the trainer)
         self.feat_sd = 1.0
         rng = np.random.default_rng(self.cfg.seed)
         self._params: List[Tensor] = []

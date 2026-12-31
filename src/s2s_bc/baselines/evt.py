@@ -1,17 +1,16 @@
 # Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
 # SPDX-License-Identifier: MIT
-"""Extreme-value modelling via the Generalised Pareto Distribution (GPD).
+"""Extreme-value modeling with the Generalized Pareto Distribution (GPD).
 
 The raw dynamical ensemble compresses and under-disperses its tails, so its member-counted
-probability of a high-threshold heatwave is biased low and noisy (often zero members exceed).
+probability of an extreme heat anomaly is biased low and noisy (often zero members exceed).
 Extreme-value theory gives the right tool: above a high threshold the exceedances of a broad
 class of processes converge to a GPD, so a peaks-over-threshold (POT) fit yields a smooth,
-extrapolatable tail with calibrated exceedance probabilities and return levels.
+extrapolatable tail with exceedance probabilities and return levels.
 
-This module provides validated GPD primitives plus :class:`GPDTailModel`, used in the
-extremes analysis for tail fits, return levels and a climatological-tail exceedance
-reference.  (Whole-distribution recalibration is handled by quantile mapping and the
-Space-Time Transformer; EVT here is specifically a *tail* model.)
+This module provides tested GPD primitives plus :class:`GPDTailModel`.  The benchmark fits
+it to the truth of the training cases, which cover only about seven years, so the levels for
+10 years and more are rough.  No forecast is corrected with it.
 
 GPD CDF (excess y = x - u > 0):   F(y) = 1 - (1 + xi y / sigma)^(-1/xi),  xi != 0
                                   F(y) = 1 - exp(-y / sigma),             xi -> 0

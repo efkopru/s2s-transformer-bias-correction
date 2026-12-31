@@ -1,11 +1,9 @@
-# Full production stack for real reanalysis + PyTorch training:  pip install -r requirements-full.txt
+# Optional packages for the loader for real data and for the PyTorch version (Python 3.11 or newer):
+#   pip install -r requirements-full.txt
 numpy>=1.24
 matplotlib>=3.7
 torch>=2.1
-xarray>=2024.1
-zarr>=2.17
-gcsfs>=2024.2
-dask[distributed]>=2024.1
+xarray>=2024.10
+zarr>=3.0
+gcsfs>=2025.12
 netCDF4>=1.6
-scipy>=1.11
-cftime>=1.6

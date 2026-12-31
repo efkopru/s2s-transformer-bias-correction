@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Mean / variance debiasing -- the simplest operational post-processor.
 
-Per gridpoint and lead time it (1) removes the additive bias of the ensemble mean and
+Per grid point and lead time it (1) removes the additive bias of the ensemble mean and
 (2) inflates the member spread so the ensemble standard deviation matches the RMSE of
 the debiased mean (a first-order cure for under-dispersion). It cannot fix
-state-dependent (conditional) errors or distort the distribution shape -- that is what
-quantile mapping and the transformer add.
+state-dependent (conditional) errors or change the shape of the distribution.
 """
 from __future__ import annotations
 
@@ -37,7 +36,3 @@ class MeanVarDebias:
         dev = fc - em
         corrected_mean = em - self.bias[None, None]
         return corrected_mean + self.inflation[None, None] * dev
-
-    def fit_transform(self, fc_train, truth_train, fc=None):
-        self.fit(fc_train, truth_train)
-        return self.transform(fc_train if fc is None else fc)

@@ -25,19 +25,19 @@ from typing import List
 
 @dataclass
 class SyntheticConfig:
-    """Parameters of the physically-motivated synthetic S2S generator.
+    """Parameters of the physically motivated synthetic S2S generator.
 
-    The generator injects the four error structures that real dynamical S2S systems
-    exhibit and that post-processing is meant to remove:
+    The generator injects four kinds of error that dynamical models typically show and
+    that post-processing is meant to remove:
 
       1. additive, lead-dependent spatial bias              (`bias_amp`, grows with lead)
       2. conditional / amplitude bias  -- anomaly damping    (`damp_*`, state-dependent)
       3. extreme mis-calibration -- tail compression         (`tail_compress`)
       4. ensemble under-dispersion                           (`underdispersion`, `common_*`)
 
-    The amplitude-damping term is deliberately made dependent on the large-scale
-    ENSO state, so that a purely *marginal* per-gridpoint correction (quantile
-    mapping) cannot fully remove it, whereas a model with spatial context can.
+    The damping also depends on the strength of ENSO (El Nino), which a correction of
+    single grid points cannot see and a model of the whole field could.  With the
+    default settings this effect is too small to show in the scores.
     """
     H: int = 16
     W: int = 16
@@ -46,7 +46,7 @@ class SyntheticConfig:
     leads: List[int] = field(default_factory=lambda: [1, 2, 3, 4, 5, 6])
     n_members: int = 16
     init_stride: int = 1          # sample an initialization every `init_stride` weeks
-    train_frac: float = 0.70      # temporal split (first frac -> train)
+    train_frac: float = 0.70      # first part of the cases; the climatology uses only the weeks before the rest
 
     # --- climate signal ---
     seasonal_amp: float = 6.0     # K, amplitude of seasonal cycle (latitude weighted)
@@ -58,8 +58,8 @@ class SyntheticConfig:
     spatial_length: float = 2.2   # spatial correlation length (grid points)
 
     # --- model error structure (what post-processing must correct) ---
-    bias_amp: float = 1.4         # K, peak additive bias at longest lead
-    damp_base: float = 0.92       # anomaly retained at lead 1, neutral ENSO
+    bias_amp: float = 1.4         # K, scale of the additive bias at the longest lead
+    damp_base: float = 0.92       # share of the anomaly kept at lead 0, neutral ENSO
     damp_per_lead: float = 0.05   # extra damping per lead week
     damp_enso: float = 0.10       # extra damping per unit |ENSO| (state-dependent!)
     tail_compress: float = 0.45   # fraction of supra-threshold anomaly removed
@@ -81,20 +81,19 @@ class ModelConfig:
     n_heads: int = 4
     depth: int = 2
     mlp_ratio: float = 2.0
-    dropout: float = 0.0          # kept 0 for deterministic reproducibility of the demo
+    dropout: float = 0.0          # not used: neither version of the model has dropout
     seed: int = 7
 
 
 @dataclass
 class TrainConfig:
-    """Optimisation / loss configuration."""
+    """Optimization / loss configuration."""
     epochs: int = 24
     batch_cases: int = 32         # forecast cases per minibatch
     lr: float = 2.0e-3
     weight_decay: float = 1.0e-4
     grad_clip: float = 2.0
-    tail_weight: float = 2.5      # up-weight of extreme gridpoints in the CRPS loss
-    mse_weight: float = 0.3       # weight of the mean-anchoring MSE term (protects RMSE/ACC)
+    tail_weight: float = 0.0      # extra weight of extreme grid points in the loss (0 = off)
+    mse_weight: float = 0.3       # weight of the MSE term (meant to protect the RMSE)
     tail_quantile: float = 0.90   # anomaly quantile defining "extreme" for the loss
-    warmup_frac: float = 0.1
     seed: int = 1234

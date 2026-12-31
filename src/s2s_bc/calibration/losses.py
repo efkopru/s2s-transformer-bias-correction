@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
 # SPDX-License-Identifier: MIT
-"""Extreme-aware training loss with an analytic gradient.
+"""Training loss (CRPS + MSE) with an analytic gradient.
 
 The corrected ensemble member is an affine function of the model outputs,
     x_m = c + s * d_m,   c = ens_mean + delta,   s = exp(log_infl),  d_m = member deviation,
@@ -11,11 +11,11 @@ sort needed.  With the pairwise constant K = (1/(2M(M-1))) * sum_i sum_j |d_i - 
     dCRPS/dc   = (1/M) sum_m sign(c + s d_m - y)
     dCRPS/ds   = (1/M) sum_m d_m sign(c + s d_m - y)  -  K
 
-The training objective is CRPS + mse_weight * MSE(c, y).  The CRPS term calibrates the
-ensemble spread (probabilistic skill); the MSE term anchors the corrected mean so the
-deterministic skill (RMSE/ACC) is protected -- CRPS alone is an L1 criterion and can drift
-the mean in a way that raises squared error.  Gridpoints are weighted by ``tail_weights`` so
-extremes (heatwaves / cold snaps) drive the optimisation.
+The training objective is CRPS + mse_weight * MSE(c, y).  The CRPS term sets the ensemble
+spread (probabilistic skill), a little too wide, because the members share one corrected mean
+(see s2s_bc.metrics.scores); the MSE term is meant to anchor the corrected mean.
+``tail_weights`` can give extremes (heat and cold) more weight.  The benchmark leaves this off,
+because the extra weight made the corrected ensemble too wide.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def tail_weights(truth: np.ndarray, threshold: float, tail_weight: float) -> np.
 
 
 def _pairwise_const(dev: np.ndarray) -> np.ndarray:
-    """K = (1/(2M(M-1))) * sum_i sum_j |d_i - d_j|, per gridpoint, via the sort identity."""
+    """K = (1/(2M(M-1))) * sum_i sum_j |d_i - d_j|, per grid point, via the sort identity."""
     M = dev.shape[1]
     ds = np.sort(dev, axis=1)
     m = np.arange(1, M + 1).reshape(1, M, 1, 1, 1)
@@ -46,7 +46,7 @@ def crps_loss_and_grad(
     weights: Optional[np.ndarray] = None,
     mse_weight: float = 0.0,      # weight of the mean-anchoring MSE term
 ) -> Tuple[float, np.ndarray, np.ndarray, np.ndarray]:
-    """Return (loss, dL/ddelta, dL/dlog_infl, per-gridpoint CRPS)."""
+    """Return (loss, dL/ddelta, dL/dlog_infl, CRPS per grid point)."""
     x = corr_mean[:, None] + infl[:, None] * dev
     resid = x - truth[:, None]
     sgn = np.sign(resid)

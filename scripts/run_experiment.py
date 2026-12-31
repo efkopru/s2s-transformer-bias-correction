@@ -8,7 +8,7 @@ Usage:  python scripts/run_experiment.py [epochs]
 Outputs:
     results/metrics.json     all skill scores, per-lead breakdown, training history
     results/summary.txt      human-readable table
-    docs/figures/*.png       result figures used by the notebook and Pages site
+    docs/figures/*.png       figures of README.md, DETAILS.md and the results page
     results/DONE             sentinel written on success
 """
 import json
@@ -51,12 +51,13 @@ def main():
     epochs = int(sys.argv[1]) if len(sys.argv) > 1 else 24
     t0 = time.time()
     print(f"[{time.strftime('%H:%M:%S')}] generating synthetic S2S dataset ...", flush=True)
-    ds = generate_s2s_dataset(SyntheticConfig())
-    tr, te = temporal_split(ds, 0.70)
+    data_cfg = SyntheticConfig()
+    ds = generate_s2s_dataset(data_cfg)
+    tr, te = temporal_split(ds, data_cfg.train_frac)
     print(f"  shapes: {ds.shape}  train={tr.size} test={te.size}", flush=True)
 
     model_cfg = ModelConfig(d_model=64, depth=2, n_heads=4, patch=4)
-    train_cfg = TrainConfig(epochs=epochs, batch_cases=32, lr=2.5e-3)  # tuned defaults (tail_weight 2.5, mse_weight 0.3)
+    train_cfg = TrainConfig(epochs=epochs, batch_cases=32, lr=2.5e-3)
     print(f"[{time.strftime('%H:%M:%S')}] training transformer ({epochs} epochs) + baselines ...", flush=True)
     results = run_benchmark(ds, tr, te, model_cfg, train_cfg, verbose=True)
     results["timing_sec"] = round(time.time() - t0, 1)
@@ -67,12 +68,11 @@ def main():
     fig_paths = make_all(results, FIGS)
     results["figures"] = {k: "figures/" + os.path.basename(v) for k, v in fig_paths.items()}
 
-    arrays = results.pop("_arrays")
+    results.pop("_arrays")                                       # fields, used by the figures only
     with open(os.path.join(RES, "metrics.json"), "w") as f:
         json.dump(_san(results), f, indent=2)
     _write_summary(results, os.path.join(RES, "summary.txt"))
 
-    # also export a tiny real-data slice placeholder note for the figures dir
     open(os.path.join(RES, "DONE"), "w").write(f"ok {results['timing_sec']}s\n")
     print(f"[{time.strftime('%H:%M:%S')}] DONE in {results['timing_sec']}s", flush=True)
     print(open(os.path.join(RES, "summary.txt")).read(), flush=True)
@@ -81,11 +81,11 @@ def main():
 def _write_summary(r, path):
     lines = ["S2S bias correction -- test-set skill (anomaly space)\n",
              f"grid {r['shapes']}  |  transformer params {r['n_params']}  |  {r['timing_sec']}s\n",
-             f"{'method':16s} {'RMSE':>6s} {'ACC':>6s} {'CRPS':>6s} {'CRPSS_raw':>10s} "
+             f"{'method':26s} {'RMSE':>6s} {'ACC':>6s} {'CRPS':>6s} {'CRPSS_raw':>10s} "
              f"{'CRPSS_clim':>11s} {'sprd/err':>9s} {'BSS_q90':>8s} {'BSS_q95':>8s} {'BSS_q98':>8s}"]
     for m in r["methods"]:
         a = r["aggregate"][m]
-        lines.append(f"{m:16s} {a['RMSE']:6.3f} {a['ACC']:6.3f} {a['CRPS']:6.3f} "
+        lines.append(f"{r['names'][m]:26s} {a['RMSE']:6.3f} {a['ACC']:6.3f} {a['CRPS']:6.3f} "
                      f"{a['CRPSS_raw']:+10.3f} {a['CRPSS_clim']:+11.3f} {a['spread_err']:9.2f} "
                      f"{a['BSS_q90']:+8.3f} {a['BSS_q95']:+8.3f} {a['BSS_q98']:+8.3f}")
     open(path, "w").write("\n".join(lines) + "\n")

@@ -1,20 +1,21 @@
 # Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
 # SPDX-License-Identifier: MIT
-"""Physically-motivated synthetic S2S forecast generator (pure NumPy).
+"""Physically motivated synthetic S2S forecast generator (pure NumPy).
 
 Why synthetic?  Real reanalysis (ERA5) and dynamical S2S output (NASA GEOS-S2S,
-NCEP CFSv2, SubX) are multi-gigabyte and require accounts / cloud egress, so they
-cannot be downloaded inside CI or a sandbox and will not reproduce on GitHub Pages.
-This module fabricates a *controlled* surrogate whose error structure mirrors what
-real dynamical models exhibit, so every method can be benchmarked deterministically.
-The real-data path lives in :mod:`s2s_bc.data.real` and exposes the **same array
-layout**, so swapping `generate_s2s_dataset(...)` for `load_era5_s2s(...)` is a
-one-line change.
+NCEP CFSv2, SubX) are downloads of many gigabytes, too large for a demo that anyone
+can rerun in minutes.  This module makes a *controlled* stand-in with the kinds of
+error that dynamical models typically show, so every run of the benchmark gives the
+same numbers.  The loader for real data, :mod:`s2s_bc.data.real`, returns the **same
+array layout**.
 
 Generative model (all fields on a periodic H x W grid, weekly time step)
 ------------------------------------------------------------------------
 truth(t)   = seasonal(woy, lat) + trend*t + enso(t)*P_enso + weather(t)
 anomaly(t) = truth(t) - climatology(week-of-year)          # seasonal cycle removed
+
+The climatology is the mean and two harmonics of the year, fitted at every grid point to the
+weeks before the test period only.  So no test week shapes the anomalies.
 
 For an initialization t0 and lead l (valid time tv = t0 + l) the *dynamical model*
 ensemble is a corrupted view of the true anomaly a = anomaly(tv):
@@ -28,8 +29,9 @@ ensemble is a corrupted view of the true anomaly a = anomaly(tv):
 `common(l)` is shared by all members and grows with lead: it decorrelates the
 ensemble mean from truth (so ACC decays) and, being absent from the member spread,
 makes the raw ensemble under-dispersed -- the classic S2S calibration problem.
-The amplitude damping depends on the large-scale ENSO state, which a spatially
-aware model can infer from the field but a per-gridpoint marginal correction cannot.
+The damping also depends on the strength of ENSO, which a model of the whole field could
+infer but a correction of single grid points cannot.  With the default settings this effect
+is too small to show in the scores.
 """
 from __future__ import annotations
 
@@ -54,11 +56,20 @@ def _spectral_gaussian_filter(shape: Tuple[int, int], length: float) -> np.ndarr
 
 
 def _smooth_white(white: np.ndarray, filt: np.ndarray) -> np.ndarray:
-    """Apply a spectral filter over the trailing two (spatial) axes and unit-normalise."""
+    """Apply a spectral filter over the trailing two (spatial) axes and scale to unit variance."""
     F = np.fft.fft2(white, axes=(-2, -1))
     out = np.fft.ifft2(F * filt, axes=(-2, -1)).real
     std = out.std(axis=(-2, -1), keepdims=True)
     return out / (std + 1e-9)
+
+
+def _seasonal_cycle(field: np.ndarray, n_past: int) -> np.ndarray:
+    """Mean and two harmonics of the year at every grid point, fitted to the first `n_past` weeks."""
+    phase = 2.0 * np.pi * np.arange(field.shape[0]) / 52.0
+    waves = np.stack([np.ones_like(phase), np.cos(phase), np.sin(phase),
+                      np.cos(2.0 * phase), np.sin(2.0 * phase)], axis=1)
+    coef = np.linalg.lstsq(waves[:n_past], field[:n_past].reshape(n_past, -1), rcond=None)[0]
+    return (waves @ coef).reshape(field.shape)
 
 
 @dataclass
@@ -69,7 +80,7 @@ class SyntheticDataset:
     leads: np.ndarray       # (T,) lead times in weeks
     enso_valid: np.ndarray  # (N, T) ENSO index at the valid time (diagnostic)
     init_week: np.ndarray   # (N,) initialization week index (for temporal splitting)
-    clim_std: np.ndarray    # (H, W) climatological anomaly std (for normalisation / thresholds)
+    clim_std: np.ndarray    # (H, W) standard deviation of the anomalies (for information)
     meta: Dict
 
     @property
@@ -102,7 +113,7 @@ def generate_s2s_dataset(cfg: SyntheticConfig | None = None) -> SyntheticDataset
     filt = _spectral_gaussian_filter((H, W), cfg.spatial_length)
 
     # ---- latitude-weighted seasonal cycle + trend -------------------------- #
-    lat = np.linspace(-1.0, 1.0, H)[:, None]                      # normalised latitude
+    lat = np.linspace(-1.0, 1.0, H)[:, None]                      # latitude, scaled to -1 ... 1
     woy = np.arange(nT) % 52
     season_phase = 2.0 * np.pi * woy / 52.0
     seasonal = cfg.seasonal_amp * np.abs(lat) * np.cos(season_phase)[None, None, :]
@@ -130,11 +141,14 @@ def generate_s2s_dataset(cfg: SyntheticConfig | None = None) -> SyntheticDataset
 
     truth_full = seasonal + trend + enso_field + weather          # (nT, H, W)
 
-    # ---- climatology (empirical seasonal mean) -> anomalies ---------------- #
-    clim = np.zeros((52, H, W))
-    for k in range(52):
-        clim[k] = truth_full[woy == k].mean(axis=0)
-    anom_full = truth_full - clim[woy]
+    # ---- initializations; the test period begins with the first week it verifies ---- #
+    max_lead = int(leads.max())
+    init_weeks = np.arange(cfg.warmup, nT - max_lead, cfg.init_stride)
+    N = init_weeks.size
+    first_test_week = init_weeks[int(round(cfg.train_frac * N))] + int(leads.min())
+
+    # ---- climatology (mean + two harmonics, earlier weeks only) -> anomalies ---- #
+    anom_full = truth_full - _seasonal_cycle(truth_full, first_test_week)
     clim_std = anom_full.std(axis=0)                              # (H, W)
 
     # ---- additive, lead-dependent systematic bias pattern ------------------ #
@@ -143,11 +157,7 @@ def generate_s2s_dataset(cfg: SyntheticConfig | None = None) -> SyntheticDataset
     # add a coherent large-scale (hemispheric) component
     bias_pattern = 0.6 * bias_pattern + 0.4 * np.tanh(2.0 * lat)
 
-    # ---- assemble initializations / leads ---------------------------------- #
-    max_lead = int(leads.max())
-    init_weeks = np.arange(cfg.warmup, nT - max_lead, cfg.init_stride)
-    N = init_weeks.size
-
+    # ---- forecasts for every initialization and lead ------------------------ #
     fc = np.empty((N, cfg.n_members, T, H, W), dtype=np.float32)
     truth = np.empty((N, T, H, W), dtype=np.float32)
     enso_valid = np.empty((N, T), dtype=np.float32)
@@ -183,6 +193,7 @@ def generate_s2s_dataset(cfg: SyntheticConfig | None = None) -> SyntheticDataset
         "config": cfg.__dict__.copy(),
         "description": "Synthetic S2S ensemble (anomaly space); see s2s_bc.data.synthetic.",
         "units": "K (temperature anomaly)",
+        "climatology_weeks": int(first_test_week),                # the climatology ends before this week
     }
     return SyntheticDataset(
         fc=fc, truth=truth, leads=leads, enso_valid=enso_valid,
@@ -190,10 +201,27 @@ def generate_s2s_dataset(cfg: SyntheticConfig | None = None) -> SyntheticDataset
     )
 
 
+def _split(ds: SyntheticDataset, idx: np.ndarray, frac: float) -> Tuple[np.ndarray, np.ndarray]:
+    """Cut `idx` in time order.  Early cases that verify in a week of the late part are left out."""
+    idx = idx[np.argsort(ds.init_week[idx])]
+    late = idx[int(round(frac * idx.size)):]
+    if not late.size:
+        raise ValueError(f"{idx.size} cases are too few to split")
+    last_verified = ds.init_week[idx] + int(np.max(ds.leads))
+    first_verified = ds.init_week[late[0]] + int(np.min(ds.leads))
+    return idx[last_verified < first_verified], late
+
+
 def temporal_split(ds: SyntheticDataset, train_frac: float = 0.70
                    ) -> Tuple[np.ndarray, np.ndarray]:
-    """Chronological train/test split on initialization week (no temporal leakage)."""
-    N = ds.fc.shape[0]
-    cut = int(round(train_frac * N))
-    idx = np.argsort(ds.init_week)
-    return idx[:cut], idx[cut:]
+    """Chronological train/test split; no week is verified in both parts.
+
+    Use the `train_frac` of the SyntheticConfig: the climatology of the synthetic data ends there too.
+    """
+    return _split(ds, np.arange(ds.fc.shape[0]), train_frac)
+
+
+def validation_split(ds: SyntheticDataset, train_idx: np.ndarray, fit_frac: float = 0.85
+                     ) -> Tuple[np.ndarray, np.ndarray]:
+    """Set the last training cases aside to choose the training epoch; returns (fit, validation)."""
+    return _split(ds, train_idx, fit_frac)

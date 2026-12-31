@@ -13,7 +13,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install package + pytest
-        run: pip install -e . pytest
-      - name: Run test suite (metrics, baselines, autograd, model)
+      - name: Install package, pytest, xarray (loader tests) and PyTorch for the CPU
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - name: Run test suite (data split, metrics, baselines, autograd, model, PyTorch version, loader)
         run: pytest -q

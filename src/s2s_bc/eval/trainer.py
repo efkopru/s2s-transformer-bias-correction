@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Mini-batch trainer for the NumPy Space-Time Transformer.
 
-Objective: tail-weighted CRPS + mean-anchoring MSE (see s2s_bc.calibration.losses), with
-Adam, cosine learning-rate decay and best-validation checkpoint restoration.
+Objective: CRPS + mean-anchoring MSE, with an optional extra weight on extremes (see
+s2s_bc.calibration.losses).  Adam, cosine learning-rate decay, and the weights of the epoch
+with the best validation score are kept.
 """
 from __future__ import annotations
 
@@ -68,7 +69,7 @@ class Trainer:
             hist["val_crps"].append(val_crps)
             if verbose:
                 extra = f"  val_CRPSS={1 - val_crps / c_val_raw:+.3f}" if fc_val is not None else ""
-                print(f"epoch {ep:2d}/{cfg.epochs} loss={running/steps:.4f}{extra} ({time.time()-t0:.1f}s)")
+                print(f"epoch {ep + 1:2d}/{cfg.epochs} loss={running/steps:.4f}{extra} ({time.time()-t0:.1f}s)")
         if best_params is not None:               # restore best-validation weights
             for p, bp in zip(self.model.parameters(), best_params):
                 p.data = bp

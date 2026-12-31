@@ -36,8 +36,7 @@ def _check(build, inputs, eps=1e-6, tol=1e-5):
 
 def test_add_mul_sub():
     R = RNG.standard_normal((4, 5))
-    _check(lambda t: ((t[0] + t[1]) * t[0] - t[1]).mul_R(R).sum() if False else
-           (((t[0] + t[1]) * t[0]) - t[1]).__mul__(Tensor(R, requires_grad=False)).sum(),
+    _check(lambda t: (((t[0] + t[1]) * t[0]) - t[1]).__mul__(Tensor(R, requires_grad=False)).sum(),
            [RNG.standard_normal((4, 5)), RNG.standard_normal((4, 5))])
 
 

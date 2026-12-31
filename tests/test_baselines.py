@@ -53,7 +53,7 @@ def test_meanvar_debias_reduces_spatial_bias_and_calibrates_spread():
     fc_tr, ob_tr, fc_te, ob_te = _small()
     mv = MeanVarDebias().fit(fc_tr, ob_tr)
     corr = mv.transform(fc_te)
-    raw_b = (fc_te.mean(1) - ob_te).mean(axis=0)             # per-gridpoint bias field
+    raw_b = (fc_te.mean(1) - ob_te).mean(axis=0)             # bias at each grid point
     cor_b = (corr.mean(1) - ob_te).mean(axis=0)
     assert np.sqrt((cor_b ** 2).mean()) < np.sqrt((raw_b ** 2).mean())   # spatial bias reduced
     r_raw = spread_error_ratio(fc_te, ob_te, member_axis=1)[2]

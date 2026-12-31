@@ -1,167 +1,216 @@
 # Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
 # SPDX-License-Identifier: MIT
-"""PyTorch parity implementation of the Space-Time Transformer (production / GPU).
+"""The Space-Time Transformer in PyTorch: the same model and the same training as the NumPy version.
 
-Mirrors :class:`s2s_bc.models.transformer_np.SpaceTimeTransformer` op-for-op so results
-transfer between the dependency-free NumPy reference (used for the reproducible demo) and
-this GPU-ready version (used for real ERA5 / S2S training).  PyTorch is imported lazily, so
-importing :mod:`s2s_bc` never requires torch; this module is only imported on demand.
+With the same weights it gives the same corrected ensemble as
+:class:`s2s_bc.models.transformer_np.SpaceTimeTransformer` (to about 1e-6 in float64), and
+:func:`train_torch` repeats the training of :class:`s2s_bc.eval.trainer.Trainer`: loss, optimizer,
+learning rates, batches and choice of the best epoch.  ``tests/test_torch_version.py`` compares
+the two versions.
 
-Train it with :func:`train_torch`: Adam on a tail-weighted CRPS objective over
-(N, M, T, H, W) ensemble tensors, on CPU or GPU.
+This module needs PyTorch (``pip install torch``); the rest of :mod:`s2s_bc` does not.  To train
+the model on arrays (N, M, T, H, W) and (N, T, H, W), and to apply it:
+
+    model = SpaceTimeTransformerTorch((6, 16, 16), ModelConfig())
+    history = train_torch(model, fc_tr, truth_tr, fc_val, truth_val, TrainConfig())
+    with torch.no_grad():
+        corrected = model.correct_ensemble(torch.as_tensor(fc_te))
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import time
+from typing import Dict
 
 import numpy as np
 
 try:
     import torch
-    import torch.nn as nn
+    import torch.nn.functional as F
+    from torch import nn
 except ImportError as exc:  # pragma: no cover - torch is an optional dependency
     raise ImportError("transformer_torch requires PyTorch: pip install torch") from exc
 
-
-@dataclass
-class TorchModelConfig:
-    patch: int = 4
-    d_model: int = 128
-    n_heads: int = 4
-    depth: int = 4
-    mlp_ratio: float = 4.0
-    dropout: float = 0.1
+from ..calibration import tail_weights
+from ..config import ModelConfig, TrainConfig
+from .transformer_np import SpaceTimeTransformer
 
 
 class _Block(nn.Module):
-    def __init__(self, d, heads, mlp_ratio, dropout):
-        super().__init__()
-        self.ln1 = nn.LayerNorm(d)
-        self.attn = nn.MultiheadAttention(d, heads, dropout=dropout, batch_first=True)
-        self.ln2 = nn.LayerNorm(d)
-        self.mlp = nn.Sequential(nn.Linear(d, int(d * mlp_ratio)), nn.GELU(),
-                                 nn.Dropout(dropout), nn.Linear(int(d * mlp_ratio), d))
+    """One layer: attention, then MLP.  The weights stand in the order of the NumPy model; copy_weights relies on it."""
 
-    def forward(self, x):
-        h = self.ln1(x)
-        x = x + self.attn(h, h, h, need_weights=False)[0]
-        x = x + self.mlp(self.ln2(x))
-        return x
+    def __init__(self, cfg: ModelConfig):
+        super().__init__()
+        d, hidden = cfg.d_model, int(cfg.d_model * cfg.mlp_ratio)
+        self.n_heads = cfg.n_heads
+        self.ln1 = nn.LayerNorm(d, eps=1e-5)
+        self.Wq, self.Wk, self.Wv, self.Wo = (nn.Linear(d, d, bias=False) for _ in range(4))
+        self.ln2 = nn.LayerNorm(d, eps=1e-5)
+        self.W1, self.W2 = nn.Linear(d, hidden), nn.Linear(hidden, d)
+
+    def attention(self, h):
+        B, S, d = h.shape
+        q, k, v = (W(h).reshape(B, S, self.n_heads, -1).transpose(1, 2) for W in (self.Wq, self.Wk, self.Wv))
+        ctx = F.scaled_dot_product_attention(q, k, v)
+        return self.Wo(ctx.transpose(1, 2).reshape(B, S, d))
+
+    def forward(self, h):
+        h = h + self.attention(self.ln1(h))
+        return h + self.W2(F.gelu(self.W1(self.ln2(h))))
 
 
 class SpaceTimeTransformerTorch(nn.Module):
-    """Space-time attention bias-corrector. Inputs/outputs use the (N, M, T, H, W) layout."""
+    """The NumPy model in PyTorch: same ModelConfig, same weights and, for the same seed, same start.
 
-    def __init__(self, grid_shape, cfg: TorchModelConfig = None):
+    As in the NumPy model, ``cfg.dropout`` is not used.
+    """
+
+    def __init__(self, grid_shape, cfg: ModelConfig = None):
         super().__init__()
-        self.cfg = cfg or TorchModelConfig()
-        T, H, W = grid_shape
+        self.cfg = cfg or ModelConfig()
+        self.grid_shape = T, H, W = tuple(grid_shape)
+        P, d = self.cfg.patch, self.cfg.d_model
+        self.in_proj = nn.Linear(2 * P * P, d)
+        self.pos_embed = nn.Parameter(torch.empty(1, (H // P) * (W // P), d))
+        self.lead_embed = nn.Parameter(torch.empty(T, 1, d))
+        self.blocks = nn.ModuleList(_Block(self.cfg) for _ in range(self.cfg.depth))
+        self.ln_f = nn.LayerNorm(d, eps=1e-5)
+        self.head = nn.Linear(d, P * P + 1)
+        self.register_buffer("feat_mu", torch.tensor(0.0))      # input scaling, set by the training
+        self.register_buffer("feat_sd", torch.tensor(1.0))
+        self.copy_weights(SpaceTimeTransformer(self.grid_shape, self.cfg))
+
+    @torch.no_grad()
+    def copy_weights(self, np_model: SpaceTimeTransformer) -> None:
+        """Take the weights and the input scaling of a NumPy model with the same grid and ModelConfig."""
+        if (tuple(np_model.grid_shape), np_model.cfg) != (self.grid_shape, self.cfg):
+            raise ValueError("the two models need the same grid and the same ModelConfig")
+        mine = [*self.in_proj.parameters(), self.pos_embed, self.lead_embed, *self.blocks.parameters(),
+                *self.ln_f.parameters(), *self.head.parameters()]
+        for p, theirs in zip(mine, np_model.parameters()):
+            w = torch.as_tensor(theirs.data)
+            p.copy_(w.T if p.dim() == 2 else w.reshape(p.shape))     # nn.Linear keeps its matrix transposed
+        self.feat_mu.fill_(np_model.feat_mu)
+        self.feat_sd.fill_(np_model.feat_sd)
+
+    def set_feature_norm(self, mean, std) -> None:
+        """Scale the inputs by the mean and the standard deviation of these fields."""
+        feat = torch.stack([mean, std])
+        self.feat_mu.copy_(feat.mean())
+        self.feat_sd.copy_(feat.std(unbiased=False) + 1e-6)
+
+    def _to_tokens(self, f):                          # (B,T,H,W) -> (B,S,P*P)
+        T, H, W = self.grid_shape
         P = self.cfg.patch
-        assert H % P == 0 and W % P == 0
-        self.T, self.H, self.W, self.P = T, H, W, P
-        self.nPh, self.nPw = H // P, W // P
-        self.n_patch = self.nPh * self.nPw
-        self.S = T * self.n_patch
-        self.Pp = P * P
-        d = self.cfg.d_model
-        self.in_proj = nn.Linear(2 * self.Pp, d)
-        self.pos_embed = nn.Parameter(0.02 * torch.randn(self.n_patch, d))
-        self.lead_embed = nn.Parameter(0.02 * torch.randn(T, d))
-        self.blocks = nn.ModuleList([_Block(d, self.cfg.n_heads, self.cfg.mlp_ratio, self.cfg.dropout)
-                                     for _ in range(self.cfg.depth)])
-        self.ln_f = nn.LayerNorm(d)
-        self.head = nn.Linear(d, self.Pp + 1)
-        nn.init.zeros_(self.head.weight); nn.init.zeros_(self.head.bias)   # identity at init
-        self.register_buffer("feat_mu", torch.zeros(1))
-        self.register_buffer("feat_sd", torch.ones(1))
+        f = f.reshape(len(f), T, H // P, P, W // P, P).transpose(3, 4)
+        return f.reshape(len(f), -1, P * P)
 
-    # -- patch <-> grid (B,T,H,W) <-> (B,S,P*P) ---------------------------- #
-    def _grid_to_tokens(self, f):
-        B = f.shape[0]
-        f = f.reshape(B, self.T, self.nPh, self.P, self.nPw, self.P)
-        f = f.permute(0, 1, 2, 4, 3, 5).reshape(B, self.S, self.Pp)
-        return f
+    def _to_grid(self, tok):                          # (B,S,P*P) -> (B,T,H,W)
+        T, H, W = self.grid_shape
+        P = self.cfg.patch
+        return tok.reshape(-1, T, H // P, W // P, P, P).transpose(3, 4).reshape(-1, T, H, W)
 
-    def _tokens_to_grid(self, tok):
-        B = tok.shape[0]
-        t = tok.reshape(B, self.T, self.nPh, self.nPw, self.P, self.P)
-        return t.permute(0, 1, 2, 4, 3, 5).reshape(B, self.T, self.H, self.W)
+    def forward(self, mean, std):
+        """Ensemble mean and spread (B,T,H,W) -> correction of the mean, log of the spread factor."""
+        feat = torch.cat([self._to_tokens(mean), self._to_tokens(std)], dim=-1)
+        h = self.in_proj((feat - self.feat_mu) / self.feat_sd)
+        h = h + (self.lead_embed + self.pos_embed).flatten(0, 1)
+        for block in self.blocks:
+            h = block(h)
+        out = self.head(self.ln_f(h))
+        log_infl = out[..., -1:].expand(-1, -1, self.cfg.patch ** 2)      # one value for a whole patch
+        return self._to_grid(out[..., :-1]), self._to_grid(log_infl)
 
-    def _scalar_tokens_to_grid(self, tok):
-        B = tok.shape[0]
-        blk = tok.reshape(B, self.T, self.n_patch, 1, 1).expand(B, self.T, self.n_patch, self.P, self.P)
-        blk = blk.reshape(B, self.T, self.nPh, self.nPw, self.P, self.P)
-        return blk.permute(0, 1, 2, 4, 3, 5).reshape(B, self.T, self.H, self.W)
-
-    def set_feature_norm(self, mean_grid, std_grid):
-        feat = torch.cat([self._grid_to_tokens(mean_grid), self._grid_to_tokens(std_grid)], dim=-1)
-        self.feat_mu.fill_(float(feat.mean())); self.feat_sd.fill_(float(feat.std()) + 1e-6)
-
-    def forward(self, mean_grid, std_grid):
-        feat = torch.cat([self._grid_to_tokens(mean_grid), self._grid_to_tokens(std_grid)], dim=-1)
-        feat = (feat - self.feat_mu) / self.feat_sd
-        x = self.in_proj(feat)
-        pos = (self.pos_embed[None].expand(self.T, -1, -1)
-               + self.lead_embed[:, None]).reshape(self.S, -1)
-        x = x + pos[None]
-        for blk in self.blocks:
-            x = blk(x)
-        out = self.head(self.ln_f(x))
-        delta = self._tokens_to_grid(out[..., :self.Pp])
-        log_infl = self._scalar_tokens_to_grid(out[..., self.Pp])
-        return delta, log_infl
-
-    def correct_ensemble(self, fc):
-        """fc: (N,M,T,H,W) tensor -> corrected ensemble tensor."""
-        mean_grid = fc.mean(1)
-        std_grid = fc.std(1, unbiased=True)
-        delta, log_infl = self.forward(mean_grid, std_grid)
-        infl = torch.exp(log_infl.clamp(-4, 4))
-        dev = fc - mean_grid.unsqueeze(1)
-        return (mean_grid + delta).unsqueeze(1) + infl.unsqueeze(1) * dev
+    def correct_ensemble(self, fc, chunk: int = 32):
+        """Corrected ensemble for a tensor (N,M,T,H,W), `chunk` cases at a time."""
+        out = []
+        for sub in fc.to(self.feat_mu).split(chunk):      # in the precision and on the device of the model
+            mean = sub.mean(1)
+            delta, log_infl = self(mean, sub.std(1, unbiased=True))
+            # the limit acts on the value and not on the gradient, as in the NumPy trainer
+            infl = torch.exp(log_infl + (log_infl.clamp(-4.0, 4.0) - log_infl).detach())
+            out.append((mean + delta)[:, None] + infl[:, None] * (sub - mean[:, None]))
+        return torch.cat(out)
 
 
-def crps_loss(ensemble, truth, weights=None):
-    """Differentiable fair ensemble CRPS (torch).  ensemble (B,M,...), truth (B,...)."""
-    M = ensemble.shape[1]
-    term1 = (ensemble - truth.unsqueeze(1)).abs().mean(1)
-    xs, _ = torch.sort(ensemble, dim=1)
-    m = torch.arange(1, M + 1, device=ensemble.device, dtype=ensemble.dtype)
-    shape = [1, M] + [1] * (ensemble.dim() - 2)
-    coeff = (2 * m - M - 1).reshape(shape)
-    pair_sum = 2.0 * (coeff * xs).sum(1)
-    crps = term1 - pair_sum / (2.0 * M * (M - 1))
-    if weights is None:
-        return crps.mean()
-    return (weights * crps).sum() / weights.sum()
+def crps(ensemble, truth):
+    """Fair CRPS at every point, for an ensemble (B,M,...) and the truth (B,...)."""
+    x = ensemble.movedim(1, -1)
+    M = x.shape[-1]
+    coeff = torch.arange(1 - M, M, 2).to(x)           # 2m - M - 1 for the sorted members m = 1..M
+    pairs = x.sort(dim=-1).values @ coeff
+    return (x - truth[..., None]).abs().mean(-1) - pairs / (M * (M - 1))
 
 
-def tail_weights(truth, threshold, tail_weight):
-    return 1.0 + tail_weight * (truth.abs() > threshold).to(truth.dtype)
+def training_loss(ensemble, truth, weights, mse_weight):
+    """The loss of s2s_bc.calibration.losses: weighted mean of CRPS + mse_weight * (error of the mean)^2."""
+    loss = crps(ensemble, truth) + mse_weight * (ensemble.mean(1) - truth) ** 2
+    return (weights * loss).sum() / weights.sum()
 
 
-def train_torch(model, fc_tr, truth_tr, fc_val=None, truth_val=None, *, epochs=40,
-                batch_cases=32, lr=2e-3, weight_decay=1e-4, tail_w=4.0, tail_q=0.90,
-                device="cpu", verbose=True):
-    """Reference training loop mirroring the NumPy Trainer (Adam + tail-weighted CRPS)."""
-    model = model.to(device)
-    fc_tr = torch.as_tensor(np.asarray(fc_tr), dtype=torch.float32, device=device)
-    truth_tr = torch.as_tensor(np.asarray(truth_tr), dtype=torch.float32, device=device)
+def clip_gradients(params, limit: float) -> None:
+    """Scale the gradients to a joint norm of at most `limit`, with the formula of models/optim.py."""
+    grads = [p.grad for p in params]
+    scale = limit / (torch.sqrt(sum((g ** 2).sum() for g in grads)) + 1e-12)
+    if limit > 0 and scale < 1.0:
+        for g in grads:
+            g *= scale
+
+
+def _step(model, opt, fc, truth, weights, cfg: TrainConfig) -> float:
+    """One update with one batch; returns the loss."""
+    corrected = model.correct_ensemble(fc, chunk=len(fc))
+    loss = training_loss(corrected, truth, weights, cfg.mse_weight)
+    opt.zero_grad()
+    loss.backward()
+    clip_gradients(model.parameters(), cfg.grad_clip)
+    opt.step()
+    return loss.item()
+
+
+def train_torch(model, fc_tr, truth_tr, fc_val, truth_val, cfg: TrainConfig,
+                device="cpu", verbose=True) -> Dict:
+    """Train `model` in place on NumPy arrays and return the history, as the NumPy Trainer does.
+
+    The model keeps its precision: float32, or float64 after ``model.double()``.  `device` is
+    passed on to PyTorch; only the CPU has been tested.
+    """
+    model.to(device)
+    rng = np.random.default_rng(cfg.seed)
+    thr = float(np.quantile(np.abs(truth_tr), cfg.tail_quantile))
+    w_tr = tail_weights(truth_tr, thr, cfg.tail_weight)
+    arrays = (fc_tr, truth_tr, w_tr, fc_val, truth_val)
+    fc_tr, truth_tr, w_tr, fc_val, truth_val = (
+        torch.as_tensor(a, dtype=model.feat_mu.dtype, device=device) for a in arrays)
     model.set_feature_norm(fc_tr.mean(1), fc_tr.std(1, unbiased=True))
-    thr = torch.quantile(truth_tr.abs().flatten(), tail_q)
-    w_tr = tail_weights(truth_tr, thr, tail_w)
-    opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
-    N = fc_tr.shape[0]
-    for ep in range(epochs):
-        perm = torch.randperm(N, device=device)
-        tot = 0.0
-        for s in range(0, N, batch_cases):
-            idx = perm[s:s + batch_cases]
-            corr = model.correct_ensemble(fc_tr[idx])
-            loss = crps_loss(corr, truth_tr[idx], w_tr[idx])
-            opt.zero_grad(); loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
-            opt.step(); tot += float(loss) * idx.numel()
+    opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, betas=(0.9, 0.999), eps=1e-8,
+                           weight_decay=cfg.weight_decay)
+
+    N = len(fc_tr)
+    steps = max(1, N // cfg.batch_cases)
+    hist = {"epoch": [], "train_loss": [], "val_crps": []}
+    c_val_raw = float(crps(fc_val, truth_val).mean())
+    best, best_state = np.inf, None
+
+    for ep in range(cfg.epochs):
+        t0 = time.time()
+        opt.param_groups[0]["lr"] = cfg.lr * 0.5 * (1.0 + np.cos(np.pi * ep / cfg.epochs))      # cosine decay
+        order = rng.permutation(N)
+        running = 0.0
+        for s in range(steps):
+            idx = order[s * cfg.batch_cases:(s + 1) * cfg.batch_cases]
+            running += _step(model, opt, fc_tr[idx], truth_tr[idx], w_tr[idx], cfg)
+        with torch.no_grad():
+            val_crps = float(crps(model.correct_ensemble(fc_val), truth_val).mean())
+        if val_crps < best:
+            best, best_state = val_crps, {k: v.clone() for k, v in model.state_dict().items()}
+        hist["epoch"].append(ep)
+        hist["train_loss"].append(running / steps)
+        hist["val_crps"].append(val_crps)
         if verbose:
-            print(f"epoch {ep:02d}  train_CRPS={tot / N:.4f}")
-    return model
+            print(f"epoch {ep + 1:2d}/{cfg.epochs} loss={running/steps:.4f}"
+                  f"  val_CRPSS={1 - val_crps / c_val_raw:+.3f} ({time.time()-t0:.1f}s)")
+    if best_state is not None:                        # restore best-validation weights
+        model.load_state_dict(best_state)
+    hist["crps_val_raw"] = c_val_raw
+    hist["best_val_crps"] = float(best) if np.isfinite(best) else None
+    return hist

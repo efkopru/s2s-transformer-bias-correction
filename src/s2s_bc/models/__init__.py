@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Space-Time Transformer bias-corrector.
 
-`transformer_np`  : from-scratch NumPy implementation (trainable in the demo, gradient-checked)
-`transformer_torch`: parity PyTorch implementation for GPU / production (imported lazily)
+`transformer_np`   : from-scratch NumPy implementation (trained in the demo, gradient-checked)
+`transformer_torch`: the same model and training in PyTorch (imported only on demand)
 """
 from .transformer_np import SpaceTimeTransformer, ModelConfig
 from .optim import Adam

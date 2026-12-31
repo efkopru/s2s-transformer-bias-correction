@@ -3,9 +3,9 @@ message: "If you use or copy any part of this project, credit it with this refer
 title: "S2S Bias Correction: a Space-Time Transformer for Subseasonal Forecast Calibration"
 type: software
 abstract: >-
-  Transformer-based bias correction and extreme-event calibration for subseasonal-to-seasonal ensemble
-  forecasts, benchmarked against mean and variance debiasing, quantile mapping and generalized Pareto
-  tails on a synthetic dataset.
+  Transformer-based bias correction and calibration of a simulated subseasonal-to-seasonal ensemble
+  forecast, compared with mean and variance debiasing, quantile mapping and linear regression on a
+  synthetic dataset.
 authors:
   - family-names: "Kopru"
     given-names: "Esad"

@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
 # SPDX-License-Identifier: MIT
-"""Empirical quantile mapping (EQM), fit per gridpoint and lead time.
+"""Empirical quantile mapping (EQM), fit per grid point and lead time.
 
 EQM learns a monotone transfer function that maps the forecast's marginal CDF onto the
 observed marginal CDF: ``corrected = F_obs^{-1}(F_fc(x))``.  It corrects the mean, the
 variance and the *shape* of the distribution (including tail compression), which makes it
-a strong, widely-used operational baseline.  Its blind spots -- which the Space-Time
-Transformer exploits -- are that it is purely marginal (no spatial or temporal context)
-and state-independent (it cannot condition the correction on the large-scale flow).
+a widely used operational baseline.  Its limits: it is purely marginal (no spatial or
+temporal context) and state-independent (it cannot condition the correction on the
+large-scale flow).
 
 Inside the training range the mapping is empirical; beyond it (genuinely unprecedented
 values) a constant additive offset from the nearest edge quantile is applied, so the
@@ -40,8 +40,8 @@ class QuantileMapping:
 
     def __init__(self, n_levels: int = 201) -> None:
         self.levels = np.linspace(0.0, 1.0, n_levels)
-        self.fc_q = None      # (G, L) forecast quantiles per gridpoint-lead
-        self.obs_q = None     # (G, L) observed quantiles per gridpoint-lead
+        self.fc_q = None      # (G, L) forecast quantiles per grid point and lead
+        self.obs_q = None     # (G, L) observed quantiles per grid point and lead
         self._grid_shape = None
 
     def fit(self, fc_train: np.ndarray, truth_train: np.ndarray) -> "QuantileMapping":
@@ -69,7 +69,3 @@ class QuantileMapping:
         out = np.moveaxis(out, 0, 1)                              # (N, G, M)
         out = out.reshape(N, T, H, W, M)
         return np.moveaxis(out, -1, 1)                            # (N, M, T, H, W)
-
-    def fit_transform(self, fc_train, truth_train, fc=None):
-        self.fit(fc_train, truth_train)
-        return self.transform(fc_train if fc is None else fc)

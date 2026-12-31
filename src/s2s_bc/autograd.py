@@ -3,13 +3,13 @@
 """A minimal reverse-mode tensor autograd engine in pure NumPy.
 
 Just enough to build, train and gradient-check a Space-Time Transformer without any
-deep-learning framework -- which both keeps the demo dependency-free/reproducible and
-demonstrates a from-scratch understanding of the backward pass behind PyTorch.
+deep-learning framework -- which keeps the demo reproducible with NumPy alone and shows
+how the backward pass of a framework such as PyTorch works.
 
 Each :class:`Tensor` records the operation that produced it and a closure that
 back-propagates the gradient to its parents.  ``backward(root, seed)`` walks the graph in
 reverse topological order.  Gradient buffers are allocated lazily (only inside
-``backward``) so a pure forward pass -- used for inference -- costs no extra memory.
+``backward``), so a pure forward pass -- used for inference -- needs no memory for gradients.
 Every primitive below is verified against finite differences in ``tests/test_autograd.py``.
 """
 from __future__ import annotations
@@ -24,6 +24,7 @@ def _NOOP():
 
 
 class Tensor:
+    """An array and its gradient.  `requires_grad` is only a label: `backward` fills every gradient."""
     __slots__ = ("data", "grad", "_backward", "_prev", "requires_grad")
 
     def __init__(self, data, requires_grad: bool = True, _prev: Tuple = ()):
@@ -137,6 +138,7 @@ def _toposort(root: "Tensor") -> List["Tensor"]:
                 build(p)
             topo.append(v)
     build(root)
+    build = None                 # it refers to itself, which would keep every tensor alive
     return topo
 
 

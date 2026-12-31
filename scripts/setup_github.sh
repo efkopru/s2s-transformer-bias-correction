@@ -1,27 +1,25 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Esad Kopru (https://github.com/efkopru/s2s-transformer-bias-correction). Copies must keep this notice.
 # SPDX-License-Identifier: MIT
-# Create the GitHub repo and push everything, authored under YOUR name only.
-# Run from the repo root ON YOUR MACHINE (needs git, and the GitHub CLI `gh` for auto-create).
+# Create a GitHub repository for a copy of this project and push it.
+# Run from the main folder of a copy without a .git folder, such as the ZIP download
+# (needs git, and the GitHub CLI `gh` to create the repository).
 #
-#   ./scripts/setup_github.sh <github-username> [repo-name] ["Your Name"] [you@email]
+#   bash scripts/setup_github.sh <github-username> [repo-name] ["Your Name"] [you@email]
 #
 # Defaults: repo-name = s2s-transformer-bias-correction
-#           you@email = the address set in Git (git config user.email)
+#           Your Name and you@email = the name and the address set in Git
 set -euo pipefail
 
-GH_USER="${1:?usage: ./scripts/setup_github.sh <github-username> [repo-name] [\"Your Name\"] [email]}"
+GH_USER="${1:?usage: bash scripts/setup_github.sh <github-username> [repo-name] [\"Your Name\"] [email]}"
 REPO="${2:-s2s-transformer-bias-correction}"
-NAME="${3:-Esad Kopru}"
+NAME="${3:-$(git config user.name || true)}"
+: "${NAME:?give your name as the third argument, or set it with: git config --global user.name}"
 EMAIL="${4:-$(git config user.email || true)}"
 : "${EMAIL:?give your e-mail as the fourth argument, or set it with: git config --global user.email}"
 USER_REPO="${GH_USER}/${REPO}"
 
-# personalize placeholder links in the README and results page
-grep -rl 'USER/REPO' README.md docs/index.html 2>/dev/null | xargs -r sed -i.bak "s|USER/REPO|${USER_REPO}|g"
-find . -name '*.bak' -delete
-
-# initialise + commit, authored as you only
+# initialize and commit
 git init -b main
 git add -A
 git -c user.name="$NAME" -c user.email="$EMAIL" \
@@ -38,7 +36,7 @@ fi
 
 cat <<MSG
 
-Pushed as: $NAME <$EMAIL>
+Committed as: $NAME <$EMAIL>
 Enable the site:  Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
 Live URL:         https://${GH_USER}.github.io/${REPO}/
 MSG

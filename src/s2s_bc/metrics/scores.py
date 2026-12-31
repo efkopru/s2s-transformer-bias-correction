@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Deterministic and probabilistic forecast verification scores (pure NumPy).
 
-All scores operate on anomalies and support optional area weights (e.g. cos(lat))
-so the same code verifies the synthetic demo and real ERA5 grids.
+All scores operate on anomalies.  RMSE, mean bias, ACC, the Brier score and the
+spread-error ratio accept optional area weights (e.g. cos(lat)); the benchmark uses none,
+because its synthetic grid has no real latitudes.
 
 Deterministic : RMSE, mean bias, anomaly correlation coefficient (ACC)
 Probabilistic : ensemble CRPS (fair / Ferro 2008), CRPSS, Brier score / BSS,
@@ -15,7 +16,10 @@ O(M log M) per grid point rather than the naive O(M^2):
     CRPS = (1/M) Σ_m |x_m - y|  -  (1/(2 M (M-1))) Σ_i Σ_j |x_i - x_j|
     Σ_i Σ_j |x_i - x_j| = 2 Σ_m (2m - M - 1) x_(m)         (x_(m) sorted ascending)
 
-The 1/(M(M-1)) normalisation is the *fair* (unbiased for finite M) estimator.
+The 1/(M(M-1)) normalization is the *fair* (unbiased for finite M) estimator.  It assumes
+independent members.  A post-processed ensemble, whose members are scaled around one corrected
+mean, breaks this: with 16 members and normal errors its fair CRPS is best when the spread is 1.14 times the
+error.
 """
 from __future__ import annotations
 
@@ -51,10 +55,10 @@ def mean_bias(fc_mean: Array, obs: Array, weights: Optional[Array] = None, axis=
 
 def anomaly_correlation(fc_mean: Array, obs: Array,
                         weights: Optional[Array] = None, axis=None) -> Array:
-    """Anomaly correlation coefficient (centred, optionally area-weighted).
+    """Anomaly correlation coefficient (centered, optionally area-weighted).
 
     Pearson correlation between forecast and observed anomalies pooled over `axis`.
-    Inputs are already anomalies; means over `axis` are removed (centred ACC).
+    Inputs are already anomalies; means over `axis` are removed (centered ACC).
     """
     fbar = _weighted_mean(fc_mean, weights, axis)
     obar = _weighted_mean(obs, weights, axis)
@@ -76,7 +80,7 @@ def crps_ensemble(ens: Array, obs: Array, member_axis: int = 0, fair: bool = Tru
     ----------
     ens : array with an ensemble-member axis at `member_axis`.
     obs : array equal to ens with the member axis removed.
-    fair : if True use the unbiased 1/(M(M-1)) normalisation (Ferro 2008),
+    fair : if True use the unbiased 1/(M(M-1)) normalization (Ferro 2008),
            else the biased 1/M^2 estimator.
     """
     ens = np.moveaxis(ens, member_axis, -1)            # (..., M)
@@ -107,7 +111,7 @@ def gaussian_crps(mu: Array, sigma: Array, y: Array) -> Array:
 
 
 def _erf(x: Array) -> Array:
-    """Vectorised error function (Abramowitz & Stegun 7.1.26), |err| < 1.5e-7."""
+    """Vectorized error function (Abramowitz & Stegun 7.1.26), |err| < 1.5e-7."""
     x = np.asarray(x, dtype=float)
     sign = np.sign(x)
     ax = np.abs(x)
@@ -117,33 +121,13 @@ def _erf(x: Array) -> Array:
     return sign * y
 
 
-def climatological_crps(obs: Array, sample_axis: int = 0, fair: bool = True) -> Array:
-    """CRPS of the climatological forecast.
+def climatological_crps(past: Array, obs: Array) -> Array:
+    """CRPS of the climatological forecast, the natural reference for the CRPSS.
 
-    The climatological ensemble at each location is the empirical distribution of
-    observed anomalies across `sample_axis`. Returns the per-location climatological
-    CRPS (the natural reference forecast for CRPSS).
+    At each location the forecast is the distribution of `past` (S, ...), the same for every
+    case of `obs` (N, ...).  Returns the CRPS of each case, shape (N, ...).
     """
-    clim_members = np.moveaxis(obs, sample_axis, 0)    # (S, ...)
-    S = clim_members.shape[0]
-    flat = clim_members.reshape(S, -1)
-    out = np.empty(flat.shape[1], dtype=float)
-    for k in range(flat.shape[1]):
-        out[k] = _clim_crps_1d(flat[:, k], fair)
-    return out.reshape(clim_members.shape[1:])
-
-
-def _clim_crps_1d(samples: Array, fair: bool) -> float:
-    """Mean CRPS of using `samples` as the forecast distribution, verified against
-    those same samples (the climatological forecast applied to the climate record)."""
-    s = np.sort(samples)
-    S = s.size
-    m = np.arange(1, S + 1)
-    pair_sum = 2.0 * np.sum((2 * m - S - 1) * s)       # ΣΣ|x_i - x_j|
-    term1 = pair_sum / (S * S)                          # mean_y mean_x |x - y|
-    denom = (S * (S - 1)) if fair else (S * S)
-    term2 = pair_sum / (2.0 * denom)
-    return float(term1 - term2)
+    return np.stack([crps_ensemble(past, o, member_axis=0) for o in obs])
 
 
 def crps_skill_score(crps_fc: Array, crps_ref: Array) -> float:
@@ -183,7 +167,7 @@ def reliability_curve(prob: Array, obs_binary: Array, n_bins: int = 10
                       ) -> Tuple[Array, Array, Array]:
     """Reliability diagram data.
 
-    Returns (bin_centre_forecast_prob, observed_frequency, count) per bin.
+    Returns (mean forecast probability, observed frequency, count) per bin.
     A perfectly reliable forecast lies on the 1:1 diagonal.
     """
     prob = prob.ravel()
@@ -219,7 +203,8 @@ def spread_error_ratio(ens: Array, obs: Array, member_axis: int = 0,
                        weights: Optional[Array] = None) -> Tuple[float, float, float]:
     """Return (mean spread, RMSE of ensemble mean, spread/RMSE).
 
-    For a calibrated ensemble the ratio is ~1; <1 indicates under-dispersion.
+    In a calibrated ensemble the ratio is about 1; below 1 the ensemble is too narrow.  A ratio of 1
+    alone does not prove calibration: it says only that the average spread matches the average error.
     Uses the standard sqrt((M+1)/M) finite-ensemble correction on the spread.
     """
     M = ens.shape[member_axis]

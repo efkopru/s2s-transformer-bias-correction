@@ -28,7 +28,7 @@ def test_forward_and_decode_shapes():
 
 
 def test_identity_at_init():
-    # zero-initialised head => corrected ensemble == raw ensemble
+    # the head starts at zero => corrected ensemble == raw ensemble
     m = SpaceTimeTransformer((6, 16, 16), ModelConfig(d_model=32, depth=1, patch=4))
     rng = np.random.default_rng(1)
     fc = rng.standard_normal((5, 16, 6, 16, 16))

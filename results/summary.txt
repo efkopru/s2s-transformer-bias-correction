@@ -1,5 +1,10 @@
-method             RMSE    ACC   CRPS  CRPSS_raw CRPSS_clim sprd/err  BSS90  BSS95  BSS98
-RAW               2.510  0.582  1.468     +0.000     +0.084     0.50 -0.020 -0.098 -0.168
-MeanVarDebias     2.508  0.580  1.328     +0.095     +0.171     1.00 +0.040 -0.078 -0.216
-QuantileMapping   2.426  0.616  1.426     +0.028     +0.110     0.53 +0.025 -0.026 -0.061
-Transformer       2.314  0.627  1.247     +0.150     +0.222     1.30 +0.052 -0.056 -0.155
+S2S bias correction -- test-set skill (anomaly space)
+
+grid {'N': 514, 'M': 16, 'T': 6, 'H': 16, 'W': 16}  |  transformer params 71185  |  139.4s
+
+method                       RMSE    ACC   CRPS  CRPSS_raw  CRPSS_clim  sprd/err  BSS_q90  BSS_q95  BSS_q98
+Raw forecast                2.565  0.627  1.507     +0.000      +0.120      0.49   -0.008   -0.082   -0.127
+Mean/variance debiasing     2.557  0.626  1.356     +0.100      +0.208      1.00   +0.058   -0.062   -0.177
+Quantile mapping            2.499  0.625  1.469     +0.025      +0.142      0.52   +0.026   -0.030   -0.047
+Linear regression per week  2.311  0.627  1.234     +0.181      +0.279      1.00   +0.161   +0.113   +0.076
+Space-Time Transformer      2.316  0.626  1.232     +0.183      +0.280      1.08   +0.162   +0.111   +0.070

@@ -8,7 +8,7 @@ import numpy as np
 
 from s2s_bc.metrics import (
     rmse, anomaly_correlation, crps_ensemble, gaussian_crps, crps_skill_score,
-    climatological_crps, exceedance_probability, brier_score, reliability_curve,
+    climatological_crps, exceedance_probability, brier_score, brier_skill_score, reliability_curve,
     rank_histogram, spread_error_ratio,
 )
 from s2s_bc.metrics.scores import _erf
@@ -21,8 +21,8 @@ def test_erf_known_values():
 
 
 def test_gaussian_crps_closed_form():
-    # CRPS(N(0,1), 0) = 2*phi(0) - 1/sqrt(pi) = 0.2336910
-    assert abs(float(gaussian_crps(0.0, 1.0, 0.0)) - 0.2336910) < 1e-4
+    # CRPS(N(0,1), 0) = 2*phi(0) - 1/sqrt(pi) = 0.2336950
+    assert abs(float(gaussian_crps(0.0, 1.0, 0.0)) - 0.2336950) < 1e-6
 
 
 def test_pairwise_sort_identity():
@@ -98,12 +98,25 @@ def test_crpss_self_zero():
     assert abs(crps_skill_score(c, c)) < 1e-9
 
 
-def test_climatological_crps_consistency():
+def test_climatological_crps_known_answers():
+    # the forecast is the past: 0 and 2 at the first point, always 1 at the second
+    past = np.array([[0.0, 1.0], [2.0, 1.0]])
+    obs = np.array([[1.0, 1.0], [5.0, 4.0]])
+    # |x - y| on average, minus half the mean distance of two different members (1 and 0)
+    assert np.allclose(climatological_crps(past, obs), [[0.0, 0.0], [3.0, 3.0]])
+    # a long normal record gives the CRPS of the normal distribution
     rng = np.random.default_rng(8)
-    samp = rng.normal(0, 2, 300)
-    cc = float(climatological_crps(samp.reshape(300, 1), sample_axis=0)[0])
-    cc2 = np.mean([crps_ensemble(samp, np.array(y), member_axis=0, fair=True) for y in samp])
-    assert abs(cc - cc2) < 1e-9
+    c = climatological_crps(rng.normal(0, 2, (20000, 1)), np.array([[0.0], [3.0]]))
+    assert np.allclose(c[:, 0], gaussian_crps(0.0, 2.0, np.array([0.0, 3.0])), atol=0.03)
+
+
+def test_brier_skill_known_answers():
+    obs = np.array([1.0, 0.0, 0.0, 0.0])
+    assert abs(brier_skill_score(obs, obs) - 1) < 1e-9                              # perfect
+    assert abs(brier_skill_score(np.full(4, 0.25), obs)) < 1e-9                     # the share of events
+    assert abs(brier_skill_score(np.array([0.5, 0, 0, 0]), obs) - 2 / 3) < 1e-9
+    # against another reference: (0.5^2 / 4) / ((0.9^2 + 3 x 0.1^2) / 4)
+    assert abs(brier_skill_score(np.array([0.5, 0, 0, 0]), obs, np.full(4, 0.1)) - (1 - 0.25 / 0.84)) < 1e-9
 
 
 if __name__ == "__main__":
